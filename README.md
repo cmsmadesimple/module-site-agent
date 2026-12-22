@@ -70,7 +70,7 @@ On a new install, the built-in commands selected by default are `about`, `site-i
 - **Routes and events**  `event-list`, `event-send`, `route-add`, `route-delete`, `route-list`.
 - **Jobs, logs, mail and backups**  `db-dump`, `jobs-list`, `jobs-run`, `log-add`, `log-clear`, `log-list`, `mail-info`, `mail-test`.
 
-Some operations, including design imports and sending events, also need a site-approved operation configured by the maintainer. Database backups stay on the server. For individual descriptions and required permissions, see the [command reference](docs/commands.md).
+Import commands (design-import, gcb-set, stylesheet-import, 	emplate-import, udt-import) take their content in the tool call, up to 2 MiB, and need the connected user's CMSMS permission. design-import and udt-import also need the administrator group. Database backups stay on the server. For individual descriptions and required permissions, see the [command reference](docs/commands.md).
 
 ## Managing access
 

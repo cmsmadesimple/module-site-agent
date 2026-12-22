@@ -1,3 +1,8 @@
+<h4>Version 0.5.0</h4>
+<ul>
+    <li>Experimental: the commands design-import, gcb-set, stylesheet-import, template-import, template-file-export, template-file-import, udt-import and event-send are marked (experimental) in the MCP commands list. The import commands now take their content directly in the tool call, up to 2 MiB. The site-approved operation file (lib/deployment-operations.php) is no longer used.</li>
+    <li>The MCP request body limit is raised from 64 KiB to 4 MiB.</li>
+</ul>
 <h4>Version 0.4.1</h4>
 <ul>
     <li>SiteAgent now passes the authenticated CMSMS user ID to module commands that support setAuthenticatedUserId().</li>

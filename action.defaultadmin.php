@@ -32,9 +32,7 @@ if ($manage) {
             foreach ($commands as $cmd) {
                 if (empty($cmd['exposed'])) continue;
                 $label=$cmd['name'];
-                if ($module==='CMSCLI' && isset(SiteAgentDeployment::PERMISSIONS[$label]) && !SiteAgentDeployment::schema($label)) {
-                    $label.=' '.$this->Lang('requires_deployment_operation');
-                }
+                if ($module==='CMSCLI' && isset(SiteAgentDeployment::PERMISSIONS[$label])) $label.=' '.$this->Lang('experimental');
                 if (!empty($cmd['destructive'])) $destructiveKeys["run/$module/".$cmd['name']]=true;
                 $subject=SiteAgentSelection::subject($module,$cmd['name']);
                 $groups[$subject]['Callable CLI commands']["run/$module/".$cmd['name']]=$label;

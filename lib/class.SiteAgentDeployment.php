@@ -3,27 +3,17 @@
 # See LICENSE for full license information.
 #--------------------------------------------------
 if (!defined('CMS_VERSION')) exit;
-/** Operations supplied by the site deployment. Never load a request-supplied file. */
+/** Import commands that take their content from the tool call. The administrator's tick and the user's CMSMS permissions are the gates. */
 final class SiteAgentDeployment
 {
+    const MAX_CONTENT = 2097152;
+
     const PERMISSIONS = [
         'design-import'=>'Manage Designs', 'gcb-set'=>'Modify Templates',
         'stylesheet-import'=>'Manage Stylesheets', 'template-import'=>'Modify Templates',
         'template-file-export'=>'Modify Templates', 'template-file-import'=>'Modify Templates',
         'event-send'=>'Modify Events', 'udt-import'=>'Modify User-defined Tags',
     ];
-
-    public static function operations($name)
-    {
-        $manifest = __DIR__.'/deployment-operations.php';
-        if (!is_file($manifest)) return [];
-        $prefix = "<?php exit; ?>";
-        $raw = file_get_contents($manifest);
-        if (!is_string($raw) || strncmp($raw,$prefix,strlen($prefix))!==0) throw new DomainException('Invalid deployment manifest');
-        $all = json_decode(substr($raw,strlen($prefix)),true);
-        if (!is_array($all) || (isset($all[$name]) && !is_array($all[$name]))) throw new DomainException('Invalid deployment manifest');
-        return $all[$name] ?? [];
-    }
 
     public static function permitted($uid,$name)
     {
@@ -35,75 +25,107 @@ final class SiteAgentDeployment
 
     public static function schema($name)
     {
-        if ($name==='template-file-export') {
-            return ['type'=>'object','properties'=>(object)['name'=>['type'=>'string','description'=>'Name of an editable CMSMS template']],
-                'required'=>['name'],'additionalProperties'=>false];
+        $content=['type'=>'string','minLength'=>1,'maxLength'=>self::MAX_CONTENT,'description'=>'Content to import'];
+        $item=['type'=>'string','minLength'=>1,'maxLength'=>255];
+        $create=['type'=>'boolean','description'=>'Create the item when it does not exist'];
+        switch ($name) {
+        case 'template-file-export':
+        case 'template-file-import':
+            $properties=['name'=>$item+['description'=>'Name of an editable CMSMS template']];
+            $required=['name'];
+            break;
+        case 'design-import':
+            $properties=['content'=>$content+['description'=>'Design XML as exported by design-export']];
+            $required=['content'];
+            break;
+        case 'event-send':
+            $properties=['name'=>$item+['description'=>'Event as Originator::EventName'],
+                'params'=>['type'=>'object','description'=>'Optional event parameters. Values are strings, numbers or booleans',
+                    'additionalProperties'=>['type'=>['string','number','boolean']]]];
+            $required=['name'];
+            break;
+        case 'gcb-set': case 'template-import': case 'stylesheet-import': case 'udt-import':
+            $properties=['name'=>$item+['description'=>'Name of the item to write'],'content'=>$content,'create'=>$create];
+            $required=['name','content'];
+            break;
+        default:
+            return null;
         }
-        $ids = array_keys(self::operations($name));
-        if (!$ids) return null;
-        return ['type'=>'object','properties'=>(object)['operation'=>[
-            'type'=>'string','enum'=>$ids,'description'=>'Site-approved operation to apply',
-        ]],'required'=>['operation'],'additionalProperties'=>false];
+        return ['type'=>'object','properties'=>(object)$properties,'required'=>$required,'additionalProperties'=>false];
+    }
+
+    /** Checks the arguments against schema() and returns them. */
+    private static function checked($name,$args)
+    {
+        $schema=self::schema($name);
+        if (!$schema || !is_array($args) || array_diff(array_keys($args),array_keys((array)$schema['properties'])) ||
+            array_diff($schema['required'],array_keys($args))) throw new DomainException('Invalid arguments');
+        foreach (['name','content'] as $key) {
+            if (!array_key_exists($key,$args)) continue;
+            $max=$key==='content' ? self::MAX_CONTENT : 255;
+            if (!is_string($args[$key]) || $args[$key]==='' || strlen($args[$key])>$max ||
+                ($key==='name' && preg_match('/[[:cntrl:]]/',$args[$key]))) throw new DomainException('Invalid '.$key);
+        }
+        if (isset($args['create']) && !is_bool($args['create'])) throw new DomainException('Invalid create');
+        if (isset($args['params'])) {
+            if (!is_array($args['params']) || count($args['params'])>50) throw new DomainException('Invalid params');
+            foreach ($args['params'] as $k=>$v) {
+                if (!is_string($k) || !is_scalar($v) || (is_string($v) && strlen($v)>4096)) throw new DomainException('Invalid params');
+            }
+        }
+        return $args;
     }
 
     public static function run($uid,$name,$cmd,$args)
     {
-        if ($name==='template-file-export') {
-            if (!self::permitted($uid,$name) || !is_array($args) || array_keys($args)!==['name'] ||
-                !is_string($args['name']) || $args['name']==='') throw new DomainException('Invalid template or insufficient permission');
-            $result=self::templateFile($uid,$name,$args['name'],[]);
-            audit(0,'SiteAgent',$name.' by CMSMS user '.(int)$uid);
-            return ['value'=>$result];
-        }
-        if (!self::permitted($uid,$name) ||
-            !is_array($args) || array_keys($args)!==['operation'] || !is_string($args['operation'])) {
-            throw new DomainException('Invalid operation or insufficient permission');
-        }
-        $op = self::operations($name)[$args['operation']] ?? null;
-        if (!is_array($op)) throw new DomainException('Operation is unavailable');
-        $target = $op['name'] ?? '';
-        if ($name==='event-send') {
+        if (!self::permitted($uid,$name)) throw new DomainException('Insufficient permission');
+        $args=self::checked($name,$args);
+        $target=$args['name'] ?? '';
+        $detail=$target;
+        if ($name==='template-file-export' || $name==='template-file-import') {
+            $result=self::templateFile($uid,$name,$target);
+        } elseif ($name==='event-send') {
             if (!preg_match('/^([A-Za-z][A-Za-z0-9_]*)::([A-Za-z][A-Za-z0-9_]*)$/D',$target,$parts)) {
-                throw new DomainException('Invalid configured event');
+                throw new DomainException('Use Originator::EventName');
             }
             $db=cmsms()->GetDb();
             if (!$db->GetOne('SELECT event_id FROM '.CMS_DB_PREFIX.'events WHERE originator=? AND event_name=?',[$parts[1],$parts[2]])) {
                 throw new DomainException('Event unavailable');
             }
-            $params=$op['params'] ?? [];
-            Events::SendEvent($parts[1],$parts[2],$params);
+            Events::SendEvent($parts[1],$parts[2],$args['params'] ?? []);
             $result='Event sent';
-        } elseif ($name==='template-file-import') {
-            $result=self::templateFile($uid,$name,$target,$op);
-        } elseif ($name==='gcb-set' || $name==='template-import') {
-            $result=self::template($uid,$name,$op);
-        } elseif ($name==='stylesheet-import') {
-            $id=cmsms()->GetDb()->GetOne('SELECT id FROM '.CMS_DB_PREFIX.'layout_stylesheets WHERE name=?',[$target]);
-            if (!$id && empty($op['create'])) throw new DomainException('Stylesheet unavailable');
-            $sheet=$id ? CmsLayoutStylesheet::load($id) : new CmsLayoutStylesheet();
-            if (!$id) $sheet->set_name($target);
-            $sheet->set_content(self::content($op));
-            $sheet->save();
-            $result='Stylesheet saved';
         } else {
-            // Native XML/UDT readers take filenames. Give them only the approved bytes.
-            $stream=tmpfile();
-            if (!$stream) throw new RuntimeException('Private staging file unavailable');
-            try {
-                $content=self::content($op);
-                if (fwrite($stream,$content)!==strlen($content) || !fflush($stream)) throw new RuntimeException('Could not stage import');
-                $file=stream_get_meta_data($stream)['uri'];
-                if ($name==='udt-import') {
-                    $cmd->getOperand('name')->setValue($target);
-                    $cmd->getOption('file')->setValue($file);
-                    if (!empty($op['create'])) $cmd->getOption('create')->setValue();
-                } else {
-                    $cmd->getOperand('file')->setValue($file);
-                }
-                $result=self::output($cmd);
-            } finally { fclose($stream); }
+            $detail.=' sha256 '.substr(hash('sha256',$args['content']),0,16);
+            if ($name==='gcb-set' || $name==='template-import') {
+                $result=self::template($uid,$name,$args);
+            } elseif ($name==='stylesheet-import') {
+                $id=cmsms()->GetDb()->GetOne('SELECT id FROM '.CMS_DB_PREFIX.'layout_stylesheets WHERE name=?',[$target]);
+                if (!$id && empty($args['create'])) throw new DomainException('Stylesheet unavailable. Set create to add it.');
+                $sheet=$id ? CmsLayoutStylesheet::load($id) : new CmsLayoutStylesheet();
+                if (!$id) $sheet->set_name($target);
+                $sheet->set_content($args['content']);
+                $sheet->save();
+                $result='Stylesheet saved';
+            } else {
+                // The native XML and UDT readers take filenames, so stage the content in a private temporary file.
+                $stream=tmpfile();
+                if (!$stream) throw new RuntimeException('Private staging file unavailable');
+                try {
+                    $content=$args['content'];
+                    if (fwrite($stream,$content)!==strlen($content) || !fflush($stream)) throw new RuntimeException('Could not stage import');
+                    $file=stream_get_meta_data($stream)['uri'];
+                    if ($name==='udt-import') {
+                        $cmd->getOperand('name')->setValue($target);
+                        $cmd->getOption('file')->setValue($file);
+                        if (!empty($args['create'])) $cmd->getOption('create')->setValue();
+                    } else {
+                        $cmd->getOperand('file')->setValue($file);
+                    }
+                    $result=self::output($cmd);
+                } finally { fclose($stream); }
+            }
         }
-        audit(0,'SiteAgent',$name.' '.$args['operation'].' by CMSMS user '.(int)$uid);
+        audit(0,'SiteAgent',$name.' '.$detail.' by CMSMS user '.(int)$uid);
         return ['value'=>$result];
     }
 
@@ -114,16 +136,9 @@ final class SiteAgentDeployment
         finally { ob_end_clean(); }
     }
 
-    private static function content($op)
+    private static function template($uid,$name,$args)
     {
-        $value=$op['content'] ?? null;
-        if (!is_string($value) || $value==='' || strlen($value)>8388608) throw new DomainException('Invalid deployment content');
-        return $value;
-    }
-
-    private static function template($uid,$name,$op)
-    {
-        $target=$op['name'];
+        $target=$args['name'];
         $db=cmsms()->GetDb();
         $id=$db->GetOne('SELECT id FROM '.CMS_DB_PREFIX.'layout_templates WHERE name=?',[$target]);
         if ($id) {
@@ -131,7 +146,7 @@ final class SiteAgentDeployment
             $tpl=CmsLayoutTemplate::load($id);
             if ($tpl->has_content_file()) throw new DomainException('Template uses a content file');
         } else {
-            if (empty($op['create']) || !check_permission($uid,'Add Templates')) throw new DomainException('Template creation unavailable');
+            if (empty($args['create']) || !check_permission($uid,'Add Templates')) throw new DomainException('Template creation unavailable');
             $tpl=new CmsLayoutTemplate();
             $tpl->set_name($target);
             $tpl->set_owner($uid);
@@ -141,12 +156,12 @@ final class SiteAgentDeployment
             if (!$type || ($id && (int)$tpl->get_type_id()!==(int)$type)) throw new DomainException('Generic template required');
             if (!$id) $tpl->set_type($type);
         }
-        $tpl->set_content(self::content($op));
+        $tpl->set_content($args['content']);
         $tpl->save();
         return 'Template saved';
     }
 
-    private static function templateFile($uid,$name,$target,$op)
+    private static function templateFile($uid,$name,$target)
     {
         if (!CmsLayoutTemplate::user_can_edit($target,$uid)) throw new DomainException('Template unavailable');
         $tpl=CmsLayoutTemplate::load($target);
@@ -167,11 +182,9 @@ final class SiteAgentDeployment
             } finally { unlink($temp); }
             return 'Template file exported';
         }
-        if (!is_file($path) || filesize($path)>8388608) throw new DomainException('Template file unavailable');
-        $content=file_get_contents($path,false,null,0,8388609);
-        if (!is_string($content) || strlen($content)>8388608 || !hash_equals($op['sha256'] ?? '',hash('sha256',$content))) {
-            throw new DomainException('Template file differs from approved content');
-        }
+        if (!is_file($path) || filesize($path)>self::MAX_CONTENT) throw new DomainException('Template file unavailable');
+        $content=file_get_contents($path,false,null,0,self::MAX_CONTENT+1);
+        if (!is_string($content) || strlen($content)>self::MAX_CONTENT) throw new DomainException('Template file unavailable');
         $tpl->set_content($content);
         $tpl->save();
         return 'Template imported; source file retained';

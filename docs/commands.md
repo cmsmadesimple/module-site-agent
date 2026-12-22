@@ -12,6 +12,23 @@ Keep the ID on the command instance for one invocation. Consume and clear it in 
 
 Never take the authenticated identity from a tool argument, a browser session or a default administrator ID. Reject a missing identity for remote operations. Direct CMSCLI runs use the module's own CLI policy. Commands without the setter continue to receive the usual `handle()` call.
 
+## Import commands
+
+These commands are experimental and are marked as such in the MCP commands list. They take their content in the tool call. No file, stdin or site manifest is involved. Content is limited to 2 MiB, and the MCP request body to 4 MiB. An administrator must tick the command, and the connected user must hold its permission. Each call is written to the CMSMS admin log with the target and a short content hash.
+
+| Command | Arguments | Notes |
+|---|---|---|
+| `udt-import` | `name`, `content`, `create` (optional) | PHP source of the tag. Also needs the administrator group. |
+| `template-import` | `name`, `content`, `create` (optional) | Creating needs Add Templates. Templates that use a content file are refused. |
+| `gcb-set` | `name`, `content`, `create` (optional) | Global content blocks are generic templates. |
+| `stylesheet-import` | `name`, `content`, `create` (optional) | |
+| `design-import` | `content` | Design XML as exported by `design-export`. Also needs the administrator group, Modify Templates and Manage Stylesheets. |
+| `event-send` | `name` (`Originator::Event`), `params` (optional) | The event must already exist. Parameter values are strings, numbers or booleans. |
+| `template-file-export` | `name` | Writes the template to `assets/templates/`. Fails if the file exists. |
+| `template-file-import` | `name` | Reads the template's file in `assets/templates/` back into the database. |
+
+Without `create`, an unknown target is an error.
+
 ## Native tools
 
 Available native tools are selected on a new install except for `pages_delete`, which an administrator must enable. The tool list depends on the permissions of the user who installs the module.

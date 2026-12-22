@@ -93,8 +93,7 @@ final class SiteAgentSelection
                 }
                 if (!empty($cmd['exposed']) && $saved!==null) {
                     if ($module==='CMSCLI' && isset(SiteAgentDeployment::PERMISSIONS[$cmd['name']]) &&
-                        (!SiteAgentDeployment::permitted($uid,$cmd['name']) ||
-                        !SiteAgentDeployment::schema($cmd['name']))) continue;
+                        !SiteAgentDeployment::permitted($uid,$cmd['name'])) continue;
                     if ($module==='CMSCLI' && $cmd['name']==='config-set' && !UserOperations::get_instance()->UserInGroup($uid,1)) continue;
                     if (in_array("run/$module/".$cmd['name'],$saved,true) && check_permission($uid,$cmd['permission'])) $modules[$module][]=$cmd;
                     continue;

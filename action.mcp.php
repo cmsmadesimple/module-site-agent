@@ -33,8 +33,8 @@ if (!hash_equals($grant[1],hash('sha256',substr($auth,7)))) $unauthorized('grant
 if ($grant[2] !== 'v2') $unauthorized('reauthorization required');
 if (!check_permission($uid,SiteAgent::CONNECT)) { http_response_code(403); exit; }
 if (strtolower(trim(explode(';',$headers['content-type'] ?? '')[0])) !== 'application/json') { http_response_code(415); exit; }
-$raw = file_get_contents('php://input',false,null,0,65537);
-if (strlen($raw)>65536) { http_response_code(413); exit; }
+$raw = file_get_contents('php://input',false,null,0,4194305);
+if (strlen($raw)>4194304) { http_response_code(413); exit; }
 $msg=json_decode($raw,true);
 $id=$msg['id'] ?? null;
 $reply=['jsonrpc'=>'2.0','id'=>$id];
