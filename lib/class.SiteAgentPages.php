@@ -139,41 +139,57 @@ final class SiteAgentPages
         return $tools;
     }
 
-    // Content block ids of the page template, read from the template source. ContentBase cannot be used for this:
-    // its parser depends on the {content} compiler registration, which the front controller has already taken.
+    // Content block ids of the page template, read from the template source and from every parent it extends
+    // with {extends file="cms_template:Name"}. ContentBase cannot be used for this: its parser depends on the
+    // {content} compiler registration, which the front controller has already taken.
     private function blockIds($page)
     {
         static $cache = [];
         $tid = (int)$page->TemplateId();
         if (isset($cache[$tid])) return $cache[$tid];
-        try {
-            $source = (string)CmsLayoutTemplate::load($tid)->get_content();
-        } catch (Throwable $e) {
-            return [];
-        }
-        $source = preg_replace('/\{literal\}.*?\{\/literal\}/s','',$source);
         $ids = [];
-        if (preg_match_all('/\{(content|content_image|content_module)(\s[^}]*)?\}/',$source,$m,PREG_SET_ORDER)) {
-            foreach ($m as $tag) {
-                $name = '';
-                if (isset($tag[2]) && preg_match('/\bblock\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s}]+))/',$tag[2],$b)) {
-                    $name = $b[1] !== '' ? $b[1] : ($b[2] ?? ($b[3] ?? ''));
+        $queue = [$tid];
+        $seen = [];
+        while ($queue && count($seen) < 10) {
+            $next = array_shift($queue);
+            if (isset($seen[(string)$next])) continue;
+            $seen[(string)$next] = true;
+            try {
+                $source = (string)CmsLayoutTemplate::load($next)->get_content();
+            } catch (Throwable $e) {
+                continue;
+            }
+            $source = preg_replace('/\{literal\}.*?\{\/literal\}/s','',$source);
+            if (preg_match_all('/\{(content|content_image|content_module)(\s[^}]*)?\}/',$source,$m,PREG_SET_ORDER)) {
+                foreach ($m as $tag) {
+                    $name = '';
+                    if (isset($tag[2]) && preg_match('/\bblock\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s}]+))/',$tag[2],$b)) {
+                        $name = $b[1] !== '' ? $b[1] : ($b[2] ?? ($b[3] ?? ''));
+                    }
+                    if ($name === '' && $tag[1] === 'content') $name = 'content_en';
+                    $name = str_replace(' ','_',trim($name));
+                    if ($name !== '') $ids[$name] = $name;
                 }
-                if ($name === '' && $tag[1] === 'content') $name = 'content_en';
-                $name = str_replace(' ','_',trim($name));
-                if ($name !== '') $ids[$name] = $name;
+            }
+            // Smarty inheritance: only parents stored as CMSMS templates can be followed.
+            if (preg_match_all('/\{extends\s+file\s*=\s*(?:"([^"]*)"|\'([^\']*)\')[^}]*\}/',$source,$e,PREG_SET_ORDER)) {
+                foreach ($e as $tag) {
+                    $files = $tag[1] !== '' ? $tag[1] : ($tag[2] ?? '');
+                    foreach (explode('|',$files) as $part) {
+                        if (preg_match('/^cms_template:(.+)$/D',trim($part),$p)) $queue[] = trim($p[1]);
+                    }
+                }
             }
         }
         return $cache[$tid] = array_values($ids);
     }
-
     // Validation of the standard fields. Content::ValidateData() is skipped for the same reason as in blockIds().
-    private function validatePage($page)
+    private function validatePage($page,$needsContentBlock = true)
     {
         $errors = (new ReflectionMethod('ContentBase','ValidateData'))->invoke($page);
         $errors = is_array($errors) ? $errors : [];
         if ((int)$page->TemplateId() < 1) $errors[] = 'A template is required';
-        if (!in_array('content_en',$this->blockIds($page),true)) $errors[] = 'The page template has no default content block';
+        if ($needsContentBlock && !in_array('content_en',$this->blockIds($page),true)) $errors[] = 'The page template has no default content block';
         return $errors;
     }
 
@@ -210,20 +226,41 @@ final class SiteAgentPages
         return strtr(htmlspecialchars($text,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'),['{'=>'&#123;','}'=>'&#125;']);
     }
 
+    // True for the exact name of an installed, active module that provides a Smarty plugin tag, such as {News} or {FormBuilder}.
+    private function pluginModule($name)
+    {
+        static $active = null, $cache = [];
+        if (isset($cache[$name])) return $cache[$name];
+        if ($active === null) $active = $this->db->GetCol('SELECT module_name FROM '.CMS_DB_PREFIX.'modules WHERE active=1');
+        $ok = false;
+        if ($name !== 'SiteAgent' && in_array($name,$active,true)) {
+            $module = cms_utils::get_module($name);
+            $ok = $module && $module->IsPluginModule();
+        }
+        return $cache[$name] = $ok;
+    }
+
     private function checkedHtml($html, $existing)
     {
         if (!check_permission($this->uid,'Manage All Content')) throw new DomainException('HTML editing requires Manage All Content');
-        // Only retain static CMS embed directives already present in this block.
+        // Static CMS embed directives may stay, but not grow in number beyond what this block already holds.
         $include = '~\{(?:include\s+file=(["\x27])[A-Za-z0-9_./:-]+\1|cms_module(?:\s+[a-zA-Z_]+=(["\x27])[a-zA-Z0-9_-]+\2)+|ldelim|rdelim)\s*\}~';
         preg_match_all($include,$existing,$old);
         preg_match_all($include,$html,$new);
         foreach (array_count_values($new[0]) as $tag=>$count) {
             if ($count > (array_count_values($old[0])[$tag] ?? 0)) throw new DomainException('New template directives are not permitted');
         }
-        if (preg_match('/[{}]|\x00|<\?/i',preg_replace($include,'',$html))) throw new DomainException('Unsupported template syntax in HTML');
+        // A module tag such as {FormBuilder form='contact'} may be added or changed when the module is installed, active
+        // and a plugin module, and every parameter is a plain literal: a quoted string without braces, $, backtick, #
+        // or backslash (Smarty interpolates those), a number, true or false. Modifiers, variables and nested tags are refused.
+        $module = '~\{([A-Za-z][A-Za-z0-9_]*)((?:\s+[A-Za-z_][A-Za-z0-9_]*\s*=\s*(?:"[^"{}$`#\\\\\x00-\x1f]*"|\'[^\'{}$`#\\\\\x00-\x1f]*\'|-?[0-9]+(?:\.[0-9]+)?|true|false))*)\s*\}~';
+        $rest = preg_replace($include,'',$html);
+        $rest = preg_replace_callback($module,function ($m) { return $this->pluginModule($m[1]) ? '' : $m[0]; },$rest);
+        if (preg_match('/[{}]|\x00|<\?/i',$rest)) {
+            throw new DomainException('Unsupported template syntax in HTML. Allowed: the include, cms_module, ldelim and rdelim directives already in the block, and tags of installed plugin modules with plain literal parameters, for example {News summarytemplate=\'Simple\'}');
+        }
         return $html;
     }
-
     private function checkValue($key,$value)
     {
         $spec = self::FIELDS[$key];
@@ -260,6 +297,27 @@ final class SiteAgentPages
             try { CmsLayoutCollection::load($args['design_id']); }
             catch (Throwable $e) { throw new DomainException('Design unavailable'); }
         }
+    }
+
+    // The admin page editor locks a page while someone has it open. Returns the active lock, or null. An expired lock is removed, as the editor does.
+    private function pageLock($id)
+    {
+        try {
+            $lock = CmsLock::load('content',$id);
+        } catch (CmsNoLockException $e) {
+            return null;
+        }
+        if ($lock->expired()) {
+            $this->releaseLock($lock);
+            return null;
+        }
+        return $lock;
+    }
+
+    // CmsLock::delete() compares against the admin session user, which does not exist in an MCP request, so delete the row directly.
+    private function releaseLock($lock)
+    {
+        $this->db->Execute('DELETE FROM '.CMS_DB_PREFIX.'locks WHERE id=? AND type=? AND oid=?',[(int)$lock['id'],'content',(int)$lock['oid']]);
     }
 
     public function call($name,$args,$schema)
@@ -302,6 +360,7 @@ final class SiteAgentPages
         }
         $ops=ContentOperations::get_instance();
         $table=CMS_DB_PREFIX.'content';
+        $ownLock=null;
         $this->db->BeginTrans();
         try {
             if ($name==='pages_create') {
@@ -326,6 +385,11 @@ final class SiteAgentPages
                 $page=$ops->LoadContentFromId($id,true);
                 if (!$page || $page->Type()!=='content') throw new DomainException('Standard page required');
                 $editing=true;
+                if ($name!=='pages_read') {
+                    $lock=$this->pageLock($id);
+                    if ($lock && (int)$lock['uid']!==(int)$this->uid) throw new DomainException('The page is open in the admin editor for another user. Try again when it is closed.');
+                    $ownLock=$lock;
+                }
                 if ($name==='pages_delete') {
                     if (!check_permission($this->uid,'Remove Pages')) throw new DomainException('Page deletion is not permitted');
                     if ($page->DefaultContent()) throw new DomainException('The default page cannot be deleted');
@@ -383,7 +447,8 @@ final class SiteAgentPages
                 $page->FillParams($params,$editing);
                 foreach ($blockValues as $block=>$text) $page->SetPropertyValue($block,$text);
                 if ($name==='pages_create') $page->SetOwner($this->uid);
-                $errors=$this->validatePage($page);
+                // A property-only edit does not need the default content block. Creating a page, changing its template or writing body content does.
+                $errors=$this->validatePage($page,$name==='pages_create' || array_key_exists('template_id',$args) || array_key_exists('body_text',$args) || array_key_exists('body_html',$args));
                 if ($errors) throw new DomainException(implode('. ',array_map('strval',$errors)));
                 $page->SetLastModifiedBy($this->uid);
                 $page->Save();
@@ -395,6 +460,10 @@ final class SiteAgentPages
             }
             $result=isset($deleted) ? $deleted : $this->snapshot($page);
             if (!$this->db->CommitTrans()) throw new RuntimeException('Page commit failed');
+            // Like Save in the admin editor, close the page: release the lock this user held on it.
+            if ($ownLock) {
+                $this->releaseLock($ownLock);
+            }
             if (isset($deleted)) {
                 $ops->SetAllHierarchyPositions();
                 $ops->SetContentModified();

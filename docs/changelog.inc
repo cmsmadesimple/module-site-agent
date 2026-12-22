@@ -1,3 +1,9 @@
+<h4>Version 0.5.1</h4>
+<ul>
+    <li>pages_edit now finds content blocks defined in a parent template, so pages that use Smarty inheritance ({extends file="cms_template:Master"}) can change template and design. A property-only edit no longer needs the default content block.</li>
+    <li>body_html and content_blocks_html accept tags of installed plugin modules, such as {FormBuilder form='contact'}, when every parameter is a plain literal. Variables, modifiers and nested tags are still rejected.</li>
+    <li>pages_edit and pages_delete refuse a page another user has open in the admin editor, and a successful pages_edit releases the lock held by the connected user, like Save in the editor.</li>
+</ul>
 <h4>Version 0.5.0</h4>
 <ul>
     <li>Experimental: the commands design-import, gcb-set, stylesheet-import, template-import, template-file-export, template-file-import, udt-import and event-send are marked (experimental) in the MCP commands list. The import commands now take their content directly in the tool call, up to 2 MiB. The site-approved operation file (lib/deployment-operations.php) is no longer used.</li>
