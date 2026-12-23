@@ -1,8 +1,10 @@
 <h4>Version 0.6.1</h4>
 <ul>
-    <li>Support OAuth Dynamic Client Registration for compatible MCP clients, including Claude on the web and ChatGPT.</li>
-    <li>Show the client destination during CMSMS approval. Continue to require each user's CMSMS permissions and the site's enabled tools.</li>
+    <li>Compatible MCP clients can now register their own OAuth callback URLs. This fixes the registration error in Claude on the web and lets new clients connect without waiting for a SiteAgent update.</li>
+    <li>SiteAgent checks that the callback matches the client's registration and shows the destination on the CMSMS approval screen.</li>
+    <li>Existing ChatGPT and local clients can continue to connect. Each user still signs in through CMSMS and can run only the tools their account is allowed to use and the site has enabled.</li>
 </ul>
+<p>If a Claude connection failed on 0.6.0, retry it after upgrading. If you need to add the connector again, use the URL from <strong>Site Admin &rarr; Site Agent &rarr; Connection</strong> and choose <strong>OAuth &rarr; Automatic registration (DCR)</strong> in Claude. Start by asking Claude to list a few pages.</p>
 <h4>Version 0.6.0</h4>
 <p><strong>SiteAgent is experimental. Use it with caution.</strong> Test on a copy of your site first. Back up your files and database before enabling commands that can change or delete content.</p>
 <p>The optional News, LISE and MAMS packages contain experimental third-party patches. The official module developers did not provide these patches. <strong>Use at your own risk!</strong></p>
