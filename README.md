@@ -1,5 +1,11 @@
 # SiteAgent
 
+**SiteAgent is experimental. Use it with caution.** Test on a copy of your site first. Back up your files and database before enabling commands that can change or delete content.
+
+The optional News, LISE and MAMS packages contain experimental third-party patches. The official module developers did not provide these patches. **Use at your own risk!**
+
+[SiteAgent Wiki on GitHub](https://github.com/cmsmadesimple/module-site-agent/wiki)
+
 Ask your AI assistant what’s on your CMS Made Simple site. With SiteAgent you can list pages, read a draft, or ask for a new page that stays out of the menu while you review it. You choose which tools the assistant can use on your site.
 
 SiteAgent connects your CMSMS account to an assistant that supports the Model Context Protocol (MCP) and OAuth sign-in. The module includes its built-in commands. There’s no separate CMSCLI installation step.
@@ -55,7 +61,30 @@ Use these as task instructions in a client or scheduler that can call your SiteA
 - `pages_edit` updates selected fields using the revision from `pages_read`. For a title alone, use `pages_get` to read it and `pages_update` to change it.
 - `pages_delete` permanently deletes an editable standard page with no children. It requires the current revision, excludes the default page, and is switched off on a new install.
 - `settings_get` reads the site name. `settings_update` changes it.
-- `module_commands` shows the command inventory for this connection. Installed, active modules can contribute extra commands. You’ll find these under the module’s name in **MCP commands**, where you can choose which ones to enable.
+- With the optional News, LISE and MAMS patches, SiteAgent checks module permissions when listing and running commands. A specific record or action may need additional rights. Other modules can adopt the same [permission checks](docs/commands.md#authenticated-commands-for-module-developers).
+- `module_commands` shows the command inventory for this connection. Pass a module name such as `LISEArticles` in `module` to see its version and the exact MCP arguments for its enabled commands. Installed, active modules can contribute extra commands. You’ll find these under the module’s name in **MCP commands**, where you can choose which ones to enable.
+
+### Import a batch of LISE articles
+
+Enable the import, export and rollback commands for the specific LISE instance under **MCP commands**. For example, the import tool for LISEArticles is `lisearticles_lise-items-import`.
+
+> Preview these articles in LISEArticles as drafts. Preserve the original dates, category aliases and image references. Show me any duplicate aliases or URLs and wait for my approval before creating anything.
+
+After reviewing the preview, approve that batch and ask for an export to check the saved items. The [LISE batch reference](docs/commands.md#lise-batches) covers limits and how to undo an unchanged import.
+
+For a migration, upload the public images with `media_upload` and give LISE an inline `items-json` string. No SSH login or server-side import script is needed. Preview new items together, leave skipped articles out and use `lise-item-edit` separately for existing articles. Batch rollback covers only the new items.
+
+### Public media
+
+Enable individual tools under **MCP commands → Media** for users with **Use FileManager Advanced**. They start switched off. In **Media settings**, choose folders, extensions, maximum upload size, automatic image resizing and whether moves and deletions are allowed.
+
+JPEG, PNG and WebP are the initial formats. You can also enable static GIF, AVIF, PDF, DOCX, XLSX, PPTX, CSV, JSON, XML and TXT. Use these folders only for public files.
+
+> Upload this WebP to the blog folder, resize it to fit within 1200 pixels, then give me the URL and dimensions. Leave existing files and pages alone.
+
+Use `media_list`, `media_info` and `media_download` to inspect files. Use `media_mkdir` and `media_upload` for new files. The [media reference](docs/commands.md#public-media) covers upload limits, the original `media_upload_image` tool, and the separate `media_move` and `media_delete` permissions. Moving or deleting a file can break existing links.
+
+> Upload the attached PDF to the documents folder as guide.pdf. Give me the public link and file size. Leave existing files untouched.
 
 ### Site administration
 
@@ -70,7 +99,9 @@ On a new install, the built-in commands selected by default are `about`, `site-i
 - **Routes and events**  `event-list`, `event-send`, `route-add`, `route-delete`, `route-list`.
 - **Jobs, logs, mail and backups**  `db-dump`, `jobs-list`, `jobs-run`, `log-add`, `log-clear`, `log-list`, `mail-info`, `mail-test`.
 
-Import commands (design-import, gcb-set, stylesheet-import, 	emplate-import, udt-import) take their content in the tool call, up to 2 MiB, and need the connected user's CMSMS permission. design-import and udt-import also need the administrator group. Database backups stay on the server. For individual descriptions and required permissions, see the [command reference](docs/commands.md).
+Import commands (design-import, gcb-set, stylesheet-import, template-import, udt-import) take their content in the tool call, up to 2 MiB, and need the connected user's CMSMS permission. design-import and udt-import also need the administrator group. For `udt-import`, send `preview: true` to check PHP syntax without saving or executing the code. Review it before saving. Database backups use the server's `mysqldump` utility and stay on the server. For individual descriptions and required permissions, see the [command reference](docs/commands.md).
+
+To edit a Design Manager template or global content block, read it with `template-export` or `gcb-get` by name or ID. Pass its `revision` as `expected` when saving. If the revision is stale, read the current content and review the changes before retrying.
 
 ## Managing access
 

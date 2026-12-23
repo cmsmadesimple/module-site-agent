@@ -13,8 +13,20 @@ $p=CMS_DB_PREFIX;
 if (!preg_match('/^[A-Za-z0-9_]*$/D',$p)) exit(1);
 $user=UserOperations::get_instance()->LoadUserByUsername($name);
 $ops=ContentOperations::get_instance();
+if (in_array($argv[1],['report-setup','protected-state','cleanup'],true) && !$ops->LoadContentType('mams_protected_page')) {
+    $mams=cms_utils::get_module('MAMS');
+    if ($mams) $mams->SetParameters();
+}
 if ($argv[1]==='selection-backup' && $user) {
     echo json_encode(cms_utils::get_module('SiteAgent')->GetPreference('mcp_command_selection',''));
+} elseif ($argv[1]==='media-settings-backup' && $user) {
+    echo json_encode(cms_utils::get_module('SiteAgent')->GetPreference(SiteAgentMediaSettings::PREF,''));
+} elseif ($argv[1]==='media-settings-restore' && $user) {
+    $module=cms_utils::get_module('SiteAgent');
+    $value=json_decode(stream_get_contents(STDIN),true);
+    if (!is_string($value)) exit(2);
+    if ($value==='') $module->RemovePreference(SiteAgentMediaSettings::PREF);
+    else $module->SetPreference(SiteAgentMediaSettings::PREF,$value);
 } elseif ($argv[1]==='selection-restore' && $user) {
     $module=cms_utils::get_module('SiteAgent');
     $value=json_decode(stream_get_contents(STDIN),true);
@@ -50,6 +62,67 @@ if ($argv[1]==='selection-backup' && $user) {
     $cat=$db->GetOne('SELECT MIN(news_category_id) FROM '.$p.'module_news_categories WHERE news_category_id>?',[0]);
     if (!$db->Execute('INSERT INTO '.$p.'module_news (news_id,news_category_id,news_title,news_data,status,news_date,create_date,modified_date,author_id,searchable) VALUES (?,?,?,?,\'draft\',NOW(),NOW(),NOW(),?,0)',[$id,$cat,$name,$name,$user->id])) exit(1);
     echo json_encode(['password'=>$password,'page'=>(int)$page->Id(),'news'=>(int)$id]);
+} elseif (strpos($argv[1],'batch-')===0 && $user) {
+    $mod=ModuleOperations::get_instance()->get_module_instance('LISETestArticles','',true);
+    $table=$p.'module_lisetestarticles_';
+    $group=Group::load($db->GetOne("SELECT group_id FROM {$p}groups WHERE group_name=?",[$name]));
+    switch ($argv[1]) {
+    case 'batch-setup':
+        if ($db->GetOne("SELECT COUNT(*) FROM {$table}fielddef") || $mod->GetPreference('reindex_search')) exit(2);
+        foreach (['Categories'=>'topics','TextInput'=>'note','CoreFilePicker'=>'image'] as $type=>$suffix) {
+            $field=LISEFielddefOperations::LoadFielddefByType($type,$mod);
+            $field->SetName($name.$suffix);
+            $field->SetAlias($name.$suffix);
+            $field->SetRequired(0);
+            $field->SetDesc('');
+            if ($type==='Categories') $field->SetOptionValue('subtype','MultiSelect');
+            LISEFielddefOperations::Save($mod,$field);
+        }
+        foreach (['red','blue'] as $suffix) {
+            $cat=$mod->InitiateCategory();
+            $cat->name=$cat->alias=$name.$suffix;
+            $cat->active=1;
+            $cat->parent_id=-1;
+            $mod->SaveCategory($cat);
+        }
+        $token=$user->id.'.'.bin2hex(random_bytes(32));
+        cms_userprefs::set_for_user($user->id,'siteagent_grant',(time()+300).':'.hash('sha256',$token).':v2');
+        echo json_encode([$token,(int)$cat->category_id]);
+        break;
+    case 'batch-second-user':
+        $group->GrantPermission('lisetestarticles_modify_item');
+        $group->GrantPermission('lisetestarticles_remove_item');
+        $token=$user->id.'.'.bin2hex(random_bytes(32));
+        cms_userprefs::set_for_user($user->id,'siteagent_grant',(time()+300).':'.hash('sha256',$token).':v2');
+        echo $token;
+        break;
+    case 'batch-write':
+        $group->GrantPermission('lisetestarticles_modify_item');
+        $group->GrantPermission('Use FileManager Advanced');
+        break;
+    case 'batch-approve':
+        $group->GrantPermission('lisetestarticles_approve_item');
+        break;
+    case 'batch-remove':
+        $group->GrantPermission('lisetestarticles_remove_item');
+        break;
+    case 'batch-count':
+        echo $db->GetOne("SELECT COUNT(*) FROM {$table}item WHERE owner=?",[$user->id]);
+        break;
+    case 'batch-cleanup':
+        foreach ($db->GetCol("SELECT item_id FROM {$table}item WHERE owner=? ORDER BY item_id DESC",[$user->id]) as $id) {
+            $mod->DeleteItemById($id);
+        }
+        foreach (['red','blue'] as $suffix) {
+            $id=$db->GetOne("SELECT category_id FROM {$table}category WHERE category_alias=?",[$name.$suffix]);
+            if ($id) $mod->DeleteCategoryById($id);
+        }
+        foreach (['topics','note','image'] as $suffix) {
+            $id=$db->GetOne("SELECT fielddef_id FROM {$table}fielddef WHERE alias=?",[$name.$suffix]);
+            if ($id) LISEFielddefOperations::Delete($mod,$id);
+        }
+        break;
+    }
 } elseif ($argv[1]==='media-version' && $user) {
     $old=$db->GetOne('SELECT version FROM '.$p.'modules WHERE module_name=?',['SiteAgent']);
     $db->Execute('UPDATE '.$p.'modules SET version=? WHERE module_name=?',[cms_utils::get_module('SiteAgent')->GetVersion(),'SiteAgent']);
@@ -58,7 +131,31 @@ if ($argv[1]==='selection-backup' && $user) {
 } elseif ($argv[1]==='restore-version' && $user) {
     $db->Execute('UPDATE '.$p.'modules SET version=? WHERE module_name=?',[stream_get_contents(STDIN),'SiteAgent']);
     \CMSMS\internal\global_cache::clear('modules');
-} elseif ($argv[1]==='media-setup' && $user) {
+} elseif ($argv[1]==='protected-state' && $user) {
+    $id=$db->GetOne('SELECT content_id FROM '.$p.'content WHERE owner_id=? AND content_alias=?',[$user->id,$name.'_child']);
+    $page=$ops->LoadContentFromId($id);
+    echo json_encode($page->getProtectedEditorState());
+} elseif ($argv[1]==='report-props' && $user) {
+    $mams=cms_utils::get_module('MAMS');
+    $perm='Modify MAMSUserProps';
+    if (!$db->GetOne("SELECT permission_id FROM {$p}permissions WHERE permission_name=?",[$perm])) {
+        $mams->CreatePermission($perm,$name);
+    }
+    $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
+    Group::load($gid)->GrantPermission($perm);
+    if ($mams->GetPropertyDefn($name) || !$mams->AddPropertyDefn($name,$name,$mams::FIELDTYPE_TEXT,20,50)[0]) exit(2);
+} elseif ($argv[1]==='report-props-cleanup' && $user) {
+    $mams=cms_utils::get_module('MAMS');
+    if ($mams->GetPropertyDefn($name)) $mams->DeletePropertyDefn($name);
+    $perm='Modify MAMSUserProps';
+    if ($db->GetOne("SELECT permission_id FROM {$p}permissions WHERE permission_name=? AND permission_text=?",[$perm,$name])) {
+        $mams->RemovePermission($perm);
+    }
+} elseif ($argv[1]==='report-grant' && $user) {
+    $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
+    $group=Group::load($gid);
+    $group->GrantPermission('Manage Groups');
+} elseif (in_array($argv[1],['media-setup','report-setup'],true) && $user) {
     $tid=$db->GetOne('SELECT template_id FROM '.$p.'content WHERE default_content=1');
     $tpl=new CmsLayoutTemplate();
     $tpl->set_name($name);
@@ -68,6 +165,20 @@ if ($argv[1]==='selection-backup' && $user) {
     $tpl->save();
     $id=$db->GetOne('SELECT content_id FROM '.$p.'content WHERE content_alias=?',[$name]);
     $page=$ops->LoadContentFromId($id);
+    if ($argv[1]==='report-setup') {
+        $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
+        Group::load($gid)->GrantPermission('Modify Templates');
+        $page=$ops->CreateNewContent('mams_protected_page');
+        $page->SetOwner($user->id);
+        $page->SetTemplateId($tpl->get_id());
+        $page->FillParams(['__mams_groups__'=>['9876501','9876502']],true);
+        $page->SetAlias($name.'_child',false);
+        $page->SetName($name.'_child');
+        $page->SetMenuText($name.'_child');
+        $page->SetActive(false);
+        $page->SetShowInMenu(false);
+        $page->SetParentId($id);
+    }
     $page->SetTemplateId($tpl->get_id());
     $page->SetPropertyValue('content_en',"<p>Old copy</p><form data-id='upload'>{cms_module module='Pixelion' action='upload'}</form>");
     $page->SetPropertyValue('sidebar','<b>Sidebar</b>');
@@ -76,7 +187,9 @@ if ($argv[1]==='selection-backup' && $user) {
     $token=bin2hex(random_bytes(32));
     cms_userprefs::set_for_user($user->id,'siteagent_grant',(time()+300).':'.hash('sha256',$user->id.'.'.$token).':v2');
     cms_utils::get_module('SiteAgent')->SetPreference(SiteAgentSelection::PREF,json_encode(['tool/pages_read','tool/pages_edit','tool/pages_create','tool/media_upload_image']));
-    echo $user->id.'.'.$token;
+    if ($argv[1]==='report-setup') {
+        echo json_encode([$user->id.'.'.$token,(int)$page->Id(),$page->GetPropertyValue('__mams_data__')===serialize(['groups'=>['9876501','9876502']])]);
+    } else echo $user->id.'.'.$token;
 } elseif ($argv[1]==='media-grant' && $user) {
     $group=Group::load($db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]));
     $group->GrantPermission('Manage All Content');

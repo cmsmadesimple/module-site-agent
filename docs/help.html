@@ -1,3 +1,7 @@
+<p><strong>SiteAgent is experimental. Use it with caution.</strong> Test on a copy of your site first. Back up your files and database before enabling commands that can change or delete content.</p>
+<p>The optional News, LISE and MAMS packages contain experimental third-party patches. The official module developers did not provide these patches. <strong>Use at your own risk!</strong></p>
+<p>For setup instructions, examples and troubleshooting, visit the <a href="https://github.com/cmsmadesimple/module-site-agent/wiki">SiteAgent Wiki on GitHub</a>.</p>
+
 <h3>Access and group permissions</h3>
 <p>In CMSMS Group Permissions, grant <strong>Use SiteAgent</strong> to groups allowed to connect. Grant <strong>Manage SiteAgent Commands</strong> to groups responsible for the site-wide command selection. Assign both permissions when a group needs both roles. Review group assignments after upgrading from 0.1.0.</p>
 
@@ -6,6 +10,9 @@
 
 <p>On a fresh install, SiteAgent selects the native tools available to the installing account except <code>pages_delete</code>. It also selects six built-in commands when available: <code>about</code>, <code>site-info</code>, <code>module-list</code>, <code>template-list</code>, <code>stylesheet-list</code> and <code>design-list</code>. Review this selection before connecting a client. Saving an empty selection disables all tools.</p>
 <p>SiteAgent includes its built-in commands. Installing CMSCLI is optional. Commands contributed by other modules appear under the module name. Enabling one allows connected SiteAgent users to call it. SiteAgent applies no additional per-command permission check for those commands.</p>
+
+<p>With the optional News, LISE and MAMS patches, SiteAgent checks module permissions when listing and running commands. Refresh the connection after a permission change. Older modules may show commands that the connected account cannot run.</p>
+<p>Ask your assistant to call <code>module_commands</code> with <code>module</code> set to the exact module name, for example <code>LISEArticles</code>. This returns the module version and the MCP arguments for its enabled commands. A module can still require additional permissions.</p>
 
 <h3>Connect a client</h3>
 <p>Use the HTTPS endpoint shown on the Connection tab with Streamable HTTP and OAuth. Start authentication from the client, sign in to CMSMS, choose a duration in hours and approve. Then ask the client to list accessible pages. The sections below cover the common clients.</p>
@@ -91,4 +98,31 @@ url = "https://your-site.example/siteagent/mcp"
 <h3>Page HTML and image uploads</h3>
 <p>With Manage All Content, use pages_read to get a page's source and revision. Send body_html or content_blocks_html to pages_edit for just the blocks you want to replace. The same fields are available on pages_create. Plain text inputs continue to escape markup. Existing static cms_module, include, ldelim and rdelim tags can be retained in their original block. Tags of installed, active plugin modules, such as {News} or {FormBuilder form='contact'}, can be added or changed when every parameter is a plain literal: a quoted string without braces, $, backticks, # or backslashes, a number, true or false. Variables, modifiers and nested tags are rejected, and so are all other brace expressions.</p>
 <p>pages_edit and pages_delete refuse a page that another user has open in the admin editor, as long as that lock has not expired. When the connected user's own lock exists, a successful pages_edit releases it, the way Save does in the editor.</p>
+<h3>Check a user-defined tag before saving</h3>
+<p>Only enable <code>udt-import</code> for a trusted administrator. Send the PHP body in <code>content</code> with <code>preview</code> set to true. SiteAgent checks syntax without executing or saving the code. Review the source and keep a copy of the previous version before saving. A successful syntax check cannot predict runtime behavior.</p>
+
+<h3>Preview and import LISE articles</h3>
+<p>Use <code>media_upload</code> for public images and send new items directly in <code>items-json</code>. No server file or SSH login is required. Edit existing articles separately. Rolling back an import leaves those edits and uploaded files in place.</p>
+<p>In <strong>MCP commands</strong>, select the import and export tools for your LISE instance. Enable rollback separately if needed. The connected user needs permission to modify items in that instance.</p>
+<p>Try asking: &ldquo;Preview these articles as drafts. Check the categories, original dates, images and URLs, show me conflicts, and wait for approval.&rdquo;</p>
+<ol>
+<li>Submit up to 25 new items as inline JSON (64 KiB maximum). Preview creates no articles. Existing aliases and URL conflicts are rejected.</li>
+<li>Review the preview. To apply, send the same JSON with the preview ID and confirmation within 15 minutes. Publishing requires approval permission.</li>
+<li>Verify the saved IDs and retain the rollback ID. With removal permission, the same user can undo an unchanged batch within 24 hours, for up to ten recent imports. Uploaded files remain in the media library.</li>
+</ol>
+<h3>Public media library</h3>
+<p>Open <strong>Media settings</strong> to select public folders and file extensions, limit the upload size, set an automatic image resize limit, and control moves and deletions. Direct URLs are public. Keep members-only files outside these folders.</p>
+<ul>
+<li><strong>images</strong> supports JPEG, PNG and WebP by default. You can also enable static GIF and AVIF.</li>
+<li><strong>documents</strong> supports PDF, DOCX, XLSX, PPTX and TXT.</li>
+<li><strong>imports</strong> supports CSV, JSON, XML and TXT. Uploading a file does not run an import.</li>
+</ul>
+<p>For a public PDF, enable documents, PDF and media_upload. Try asking: &ldquo;Upload my guide as guide.pdf in the documents folder and give me its public URL.&rdquo; PDF checks require pdfinfo and prlimit. Office checks need ZIP and XMLReader. Files with unsupported or active content may be rejected.</p>
+<p>Choose individual tools under <strong>MCP commands &gt; Media</strong>. They start disabled and require <strong>Use FileManager Advanced</strong>. Set the area to documents or imports for those folders. If omitted, the area is images.</p>
+<p>Try asking: “Upload this WebP as blog/header.webp, resize it to fit within 1200 pixels and show me its URL. Leave my pages unchanged.”</p>
+<ul>
+<li>Use <code>media_list</code>, <code>media_info</code> and <code>media_download</code> to browse folders, check dimensions and checksums, and retrieve images.</li>
+<li>Use <code>media_mkdir</code> to create a folder and <code>media_upload</code> to publish approved files. Uploads follow the lower of the CMS and Media settings limits up to 2 MiB. Images are limited to eight million pixels. Larger requests can be split into 45 KiB chunks within that limit. Existing files are never overwritten.</li>
+<li>Enable <code>media_move</code> and <code>media_delete</code> only when needed. Both require confirmation and the current checksum. Check links first. References are not updated and deletion is permanent.</li>
+</ul>
 <p>Enable media_upload_image in the SiteAgent command selection to upload a PNG or JPEG up to 45 KiB and four million pixels. The caller needs Use FileManager Advanced. Supply a filename and base64 image data. The tool returns the CMS images URL for use in page HTML and rejects existing filenames.</p>

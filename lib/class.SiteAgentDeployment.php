@@ -9,6 +9,7 @@ final class SiteAgentDeployment
     const MAX_CONTENT = 2097152;
 
     const PERMISSIONS = [
+        'template-export'=>'Modify Templates', 'gcb-get'=>'Modify Templates',
         'design-import'=>'Manage Designs', 'gcb-set'=>'Modify Templates',
         'stylesheet-import'=>'Manage Stylesheets', 'template-import'=>'Modify Templates',
         'template-file-export'=>'Modify Templates', 'template-file-import'=>'Modify Templates',
@@ -44,8 +45,21 @@ final class SiteAgentDeployment
                     'additionalProperties'=>['type'=>['string','number','boolean']]]];
             $required=['name'];
             break;
-        case 'gcb-set': case 'template-import': case 'stylesheet-import': case 'udt-import':
+        case 'template-export': case 'gcb-get': case 'gcb-set': case 'template-import':
+            $properties=['name'=>$item+['description'=>'Exact template name, unless template_id is supplied'],
+                'template_id'=>['type'=>'integer','minimum'=>1,'description'=>'Design Manager ID instead of name']];
+            $required=[];
+            if (in_array($name,['template-import','gcb-set'],true)) {
+                $properties+=['content'=>$content,'create'=>$create,
+                    'expected'=>['type'=>'string','description'=>'Revision returned by template-export or gcb-get. Required for updates.']];
+                $required=['content'];
+            }
+            break;
+        case 'stylesheet-import': case 'udt-import':
             $properties=['name'=>$item+['description'=>'Name of the item to write'],'content'=>$content,'create'=>$create];
+            if ($name==='udt-import') {
+                $properties['preview']=['type'=>'boolean','description'=>'Check the PHP body and return hashes without saving or executing it.'];
+            }
             $required=['name','content'];
             break;
         default:
@@ -59,7 +73,7 @@ final class SiteAgentDeployment
     {
         $schema=self::schema($name);
         if (!$schema || !is_array($args) || array_diff(array_keys($args),array_keys((array)$schema['properties'])) ||
-            array_diff($schema['required'],array_keys($args))) throw new DomainException('Invalid arguments');
+            array_diff($schema['required'],array_keys($args))) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
         foreach (['name','content'] as $key) {
             if (!array_key_exists($key,$args)) continue;
             $max=$key==='content' ? self::MAX_CONTENT : 255;
@@ -67,6 +81,7 @@ final class SiteAgentDeployment
                 ($key==='name' && preg_match('/[[:cntrl:]]/',$args[$key]))) throw new DomainException('Invalid '.$key);
         }
         if (isset($args['create']) && !is_bool($args['create'])) throw new DomainException('Invalid create');
+        if (array_key_exists('preview',$args) && !is_bool($args['preview'])) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid preview');
         if (isset($args['params'])) {
             if (!is_array($args['params']) || count($args['params'])>50) throw new DomainException('Invalid params');
             foreach ($args['params'] as $k=>$v) {
@@ -78,8 +93,12 @@ final class SiteAgentDeployment
 
     public static function run($uid,$name,$cmd,$args)
     {
-        if (!self::permitted($uid,$name)) throw new DomainException('Insufficient permission');
+        if (!self::permitted($uid,$name)) throw new SiteAgentToolError('PERMISSION_DENIED','Insufficient permission');
         $args=self::checked($name,$args);
+        if (in_array($name,['template-export','gcb-get','template-import','gcb-set'],true)) {
+            return self::template($uid,$name,$args);
+        }
+        if ($name==='udt-import') return self::userTag($uid,$args);
         $target=$args['name'] ?? '';
         $detail=$target;
         if ($name==='template-file-export' || $name==='template-file-import') {
@@ -96,9 +115,7 @@ final class SiteAgentDeployment
             $result='Event sent';
         } else {
             $detail.=' sha256 '.substr(hash('sha256',$args['content']),0,16);
-            if ($name==='gcb-set' || $name==='template-import') {
-                $result=self::template($uid,$name,$args);
-            } elseif ($name==='stylesheet-import') {
+            if ($name==='stylesheet-import') {
                 $id=cmsms()->GetDb()->GetOne('SELECT id FROM '.CMS_DB_PREFIX.'layout_stylesheets WHERE name=?',[$target]);
                 if (!$id && empty($args['create'])) throw new DomainException('Stylesheet unavailable. Set create to add it.');
                 $sheet=$id ? CmsLayoutStylesheet::load($id) : new CmsLayoutStylesheet();
@@ -107,26 +124,67 @@ final class SiteAgentDeployment
                 $sheet->save();
                 $result='Stylesheet saved';
             } else {
-                // The native XML and UDT readers take filenames, so stage the content in a private temporary file.
+                // The native design XML reader takes a filename, so stage the content in a private temporary file.
                 $stream=tmpfile();
                 if (!$stream) throw new RuntimeException('Private staging file unavailable');
                 try {
                     $content=$args['content'];
                     if (fwrite($stream,$content)!==strlen($content) || !fflush($stream)) throw new RuntimeException('Could not stage import');
                     $file=stream_get_meta_data($stream)['uri'];
-                    if ($name==='udt-import') {
-                        $cmd->getOperand('name')->setValue($target);
-                        $cmd->getOption('file')->setValue($file);
-                        if (!empty($args['create'])) $cmd->getOption('create')->setValue();
-                    } else {
-                        $cmd->getOperand('file')->setValue($file);
-                    }
+                    $cmd->getOperand('file')->setValue($file);
                     $result=self::output($cmd);
                 } finally { fclose($stream); }
             }
         }
         audit(0,'SiteAgent',$name.' '.$detail.' by CMSMS user '.(int)$uid);
         return ['value'=>$result];
+    }
+
+    /** Parse the same function body CMSMS uses, without evaluating the submitted PHP. */
+    private static function userTag($uid,$args)
+    {
+        $name=$args['name'];
+        if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D',$name)) throw new DomainException('Invalid tag name');
+        if (!function_exists('token_get_all')) throw new DomainException('PHP tokenizer is required for tag validation');
+        $source=$args['content'];
+        $body=$source;
+        if (str_starts_with($body,'<?php')) $body=substr($body,5);
+        if (str_ends_with($body,'?>')) $body=substr($body,0,-2);
+        if (trim($body)==='') throw new DomainException('Tag code is empty');
+        try {
+            $tokens=token_get_all('<?php function cms_user_tag_'.$name.'($params,$smarty) {'.$body."\n}",TOKEN_PARSE);
+        } catch (ParseError $e) {
+            $line=min($e->getLine(),1+substr_count($body,"\n"));
+            throw new SiteAgentToolError('PHP_SYNTAX_ERROR','PHP syntax error on line '.$line.': '.$e->getMessage(),['line'=>$line]);
+        }
+        // A syntactically valid program must still fit inside one CMSMS tag body.
+        $depth=0;
+        foreach ($tokens as $i=>$token) {
+            if (is_array($token)) {
+                if ($token[0]===T_CLOSE_TAG || $token[0]===T_HALT_COMPILER) throw new DomainException('Supply a PHP function body only');
+                if ($token[0]===T_CURLY_OPEN || $token[0]===T_DOLLAR_OPEN_CURLY_BRACES) ++$depth;
+            } elseif ($token==='{') {
+                ++$depth;
+            } elseif ($token==='}' && --$depth===0 && $i!==count($tokens)-1) {
+                throw new DomainException('Supply a PHP function body only');
+            }
+        }
+        $ops=UserTagOperations::get_instance();
+        $row=$ops->GetUserTag($name);
+        if (!$row && empty($args['create'])) throw new DomainException('Tag not found. Set create to add it.');
+        if (!$row && $ops->SmartyTagExists($name)) throw new DomainException('Tag name already in use');
+        $digest=hash('sha256',$source);
+        $previous=$row ? hash('sha256',$row['code']) : null;
+        if (!empty($args['preview'])) {
+            return ['value'=>'Syntax valid. No changes saved.','sha256'=>$digest,'previous_sha256'=>$previous];
+        }
+        if (!$ops->SetUserTag($name,$source,'',$row['userplugin_id'] ?? null)) {
+            throw new DomainException('Could not save tag');
+        }
+        $stored=$ops->GetUserTag($name);
+        if (!$stored || $stored['code']!==$source) throw new DomainException('Could not verify the saved tag. Read it again.');
+        audit(0,'SiteAgent','udt-import '.$name.' by CMSMS user '.(int)$uid.' sha256 '.substr($digest,0,16));
+        return ['value'=>($row ? 'Updated' : 'Created')." UDT '$name'",'sha256'=>$digest];
     }
 
     private static function output($cmd)
@@ -138,27 +196,53 @@ final class SiteAgentDeployment
 
     private static function template($uid,$name,$args)
     {
-        $target=$args['name'];
-        $db=cmsms()->GetDb();
-        $id=$db->GetOne('SELECT id FROM '.CMS_DB_PREFIX.'layout_templates WHERE name=?',[$target]);
-        if ($id) {
-            if (!CmsLayoutTemplate::user_can_edit($id,$uid)) throw new DomainException('Template unavailable');
-            $tpl=CmsLayoutTemplate::load($id);
-            if ($tpl->has_content_file()) throw new DomainException('Template uses a content file');
-        } else {
-            if (empty($args['create']) || !check_permission($uid,'Add Templates')) throw new DomainException('Template creation unavailable');
-            $tpl=new CmsLayoutTemplate();
-            $tpl->set_name($target);
-            $tpl->set_owner($uid);
+        $byId=array_key_exists('template_id',$args);
+        if ($byId===isset($args['name']) || ($byId && (!is_int($args['template_id']) || $args['template_id']<1))) {
+            throw new DomainException('Specify either name or a positive template_id');
         }
-        if (!$id || $name==='gcb-set') {
+        $read=in_array($name,['template-export','gcb-get'],true);
+        $generic=in_array($name,['gcb-get','gcb-set'],true);
+        $db=cmsms()->GetDb();
+        $id=$byId ? $args['template_id'] : $db->GetOne('SELECT id FROM '.CMS_DB_PREFIX.'layout_templates WHERE name=?',[$args['name']]);
+        // permitted() already requires Modify Templates, as in Design Manager.
+        if ($id) {
+            try { $tpl=CmsLayoutTemplate::load((int)$id); }
+            catch (CmsDataNotFoundException $e) { throw new DomainException('Template not found'); }
+            if (!$tpl) throw new DomainException('Template not found');
+            if (!empty($args['create'])) throw new DomainException('Template already exists');
+            $type=$tpl->get_type();
+            if ($generic && ($type->get_originator()!=='__CORE__' || $type->get_name()!=='generic')) {
+                throw new DomainException('Generic template required');
+            }
+            $state=self::templateState($tpl);
+            if ($read) return ['value'=>$tpl->get_content()]+$state;
+            if (!$state['editable']) throw new DomainException('Template uses a content file');
+            if (!is_string($args['expected'] ?? null) || !hash_equals($state['revision'],$args['expected'])) {
+                throw new SiteAgentToolError('REVISION_CONFLICT','Missing or stale revision. Read the template again before editing.');
+            }
+        } else {
+            if ($read || empty($args['create']) || array_key_exists('expected',$args)) throw new DomainException('Template not found');
+            if (!check_permission($uid,'Add Templates')) throw new DomainException('Template creation unavailable');
             $type=$db->GetOne('SELECT id FROM '.CMS_DB_PREFIX.'layout_tpl_type WHERE originator=? AND name=?',['__CORE__','generic']);
-            if (!$type || ($id && (int)$tpl->get_type_id()!==(int)$type)) throw new DomainException('Generic template required');
-            if (!$id) $tpl->set_type($type);
+            if (!$type) throw new DomainException('Generic template type unavailable');
+            $tpl=new CmsLayoutTemplate();
+            $tpl->set_name($args['name']);
+            $tpl->set_owner($uid);
+            $tpl->set_type($type);
         }
         $tpl->set_content($args['content']);
         $tpl->save();
-        return 'Template saved';
+        audit($tpl->get_id(),'SiteAgent',$name.' by CMSMS user '.(int)$uid.' sha256 '.substr(hash('sha256',$tpl->get_content()),0,16));
+        return ['value'=>'Template saved']+self::templateState($tpl);
+    }
+
+    private static function templateState($tpl)
+    {
+        $type=$tpl->get_type();
+        $state=['template_id'=>(int)$tpl->get_id(),'name'=>$tpl->get_name(),'owner'=>(int)$tpl->get_owner_id(),
+            'originator'=>$type->get_originator(),'type'=>$type->get_name(),'editable'=>!$tpl->has_content_file()];
+        $state['revision']=hash('sha256',json_encode($state).':'.$tpl->get_content());
+        return $state;
     }
 
     private static function templateFile($uid,$name,$target)

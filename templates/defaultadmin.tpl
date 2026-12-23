@@ -11,7 +11,8 @@
 </style>
 {$mod->StartTabHeaders()}
 {$mod->SetTabHeader('connection',$mod->Lang('tab_connection'))}
-{if $manage}{$mod->SetTabHeader('commands',$mod->Lang('tab_commands'))}{/if}
+{if $manage}{$mod->SetTabHeader('commands',$mod->Lang('tab_commands'))}
+{$mod->SetTabHeader('media',$mod->Lang('tab_media'))}{/if}
 {$mod->EndTabHeaders()}
 {$mod->StartTabContent()}
 {$mod->StartTab('connection')}
@@ -20,6 +21,9 @@
 {if $manage}
 {$mod->StartTab('commands')}
 {include file='module_file_tpl:SiteAgent;admin_tab_commands.tpl'}
+{$mod->EndTab()}
+{$mod->StartTab('media')}
+{include file='module_file_tpl:SiteAgent;admin_tab_media.tpl'}
 {$mod->EndTab()}
 {/if}
 {$mod->EndTabContent()}

@@ -9,10 +9,10 @@ final class SiteAgentCommandCatalog
     const MODULE = '/^[A-Za-z][A-Za-z0-9_]*$/D';
     const NAME = '/^[a-z][a-z0-9-]{0,63}$/D';
     /** Display hint only: a command whose name has one of these words is labelled, never blocked or confirmed. */
-    const DESTRUCTIVE = '/(^|-)(delete|remove|del)(-|$)/D';
+    const DESTRUCTIVE = '/(^|-)(delete|remove|del|rollback)(-|$)/D';
     /** Display hint only, from the command name: a command is labelled read-only when it has a reading word and no writing word. Never an authorization decision. */
     const READ_WORDS = ['list','get','info','scan','show','status','verify','about','check','view','search','find','read'];
-    const WRITE_WORDS = ['delete','remove','del','create','add','edit','set','update','import','install','uninstall','upgrade','activate','deactivate','clear','run','save','send','write','generate','dump','export','reset','move','copy','rename','publish','approve','up','down','password','user'];
+    const WRITE_WORDS = ['delete','remove','del','rollback','create','add','edit','set','update','import','install','uninstall','upgrade','activate','deactivate','clear','run','save','send','write','generate','dump','export','reset','move','copy','rename','publish','approve','up','down','password','user'];
 
     /** cmscli built-ins that SiteAgent neither exposes nor ports. Their names stay reserved so a module cannot claim them, with or without the cmscli package. */
     const CMSCLI_OTHER = ['cmsms-download','content-create','content-delete','content-edit','content-get','content-list','db-import','db-reset','module-install-xml','module-package-xml','module-pref-get','module-pref-set','module-purge'];
@@ -26,7 +26,9 @@ final class SiteAgentCommandCatalog
     private static function describe($cmd)
     {
         $options = [];
+        $local=is_callable([$cmd,'getCliOnlyOptions']) ? $cmd->getCliOnlyOptions() : [];
         foreach ($cmd->getOptions() as $option) {
+            if (in_array($option->getName(),$local,true)) continue;
             $options[]=['name'=>$option->getName(),'short'=>$option->getShort(),'mode'=>$option->getMode(),'description'=>$option->getDescription()];
         }
         $operands = [];
@@ -58,6 +60,7 @@ final class SiteAgentCommandCatalog
                 $reserved[]=$cmd->getName();
                 if (!isset($builtins[$cmd->getName()])) continue;
                 $row=self::describe($cmd);
+                $row['description']=SiteAgentCli::description($cmd);
                 $row['exposed']=true;
                 $row['permission']=$builtins[$cmd->getName()][0];
                 $row['destructive']=false;
@@ -103,6 +106,12 @@ final class SiteAgentCommandCatalog
                 }
                 foreach ($found as $cmdName=>$cmd) {
                     $row = self::describe($cmd);
+                    $layout=SiteAgentCli::layout($cmd);
+                    foreach (['options','operands'] as $kind) {
+                        $row[$kind]=array_values(array_filter($row[$kind],static function ($arg) use ($layout) {
+                            return isset($layout[$arg['name']]);
+                        }));
+                    }
                     if ($cmdName !== $cmd->getName()) {
                         $row['name'] = $cmdName;
                         $row['description'] .= ' ('.$name.')';

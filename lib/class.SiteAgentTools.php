@@ -30,10 +30,12 @@ final class SiteAgentTools
 
     public function available()
     {
-        $tools = [['name'=>'module_commands','description'=>'Read the CLI commands of installed, active CMSMS modules that an administrator has selected.',
-            'inputSchema'=>['type'=>'object','properties'=>(object)[],'required'=>[],'additionalProperties'=>false]]];
+        $tools = [['name'=>'module_commands','description'=>'List enabled module commands. Filter by module for its version and MCP input schemas.',
+            'inputSchema'=>['type'=>'object','properties'=>(object)[
+                'module'=>['type'=>'string','description'=>'Exact module name, for example News, LISEArticles or CMSCLI']
+            ],'required'=>[],'additionalProperties'=>false]]];
         if ($this->can('Use FileManager Advanced')) {
-            $tools[] = SiteAgentMedia::tool();
+            $tools = array_merge($tools, SiteAgentMedia::tools());
         }
         $areas = [];
         if (cms_utils::get_module('CMSContentManager') && ($this->allPages() || author_pages($this->uid))) $areas['pages'] = 'page title';
@@ -71,19 +73,25 @@ final class SiteAgentTools
     public function call($name, $args)
     {
         $catalog = array_column($this->catalog(),null,'name');
-        if (!is_string($name) || !isset($catalog[$name])) throw new DomainException('Tool unavailable or permission denied');
+        if (!is_string($name) || !isset($catalog[$name])) throw new SiteAgentToolError('TOOL_UNAVAILABLE','Tool unavailable or permission denied');
         if (isset($this->cli[$name])) return SiteAgentCli::execute($this->uid,$name,$this->cli[$name],$args);
-        if ($name==='media_upload_image') return SiteAgentMedia::upload($this->uid,$args);
+        if (strpos($name,'media_')===0) return SiteAgentMedia::call($this->uid,$name,$args);
         if ($name==='module_commands') {
-            if ($args!==[]) throw new DomainException('This tool takes no arguments');
-            $objects=[];
-            return ['value'=>SiteAgentSelection::inventory(SiteAgentCommandCatalog::read($objects,$this->uid),SiteAgentSelection::saved(),$this->uid)];
+            if (!is_array($args) || array_diff(array_keys($args),['module']) ||
+                (array_key_exists('module',$args) && (!is_string($args['module']) ||
+                    !preg_match(SiteAgentCommandCatalog::MODULE,$args['module'])))) {
+                throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid module filter');
+            }
+            $objects=null;
+            return ['value'=>SiteAgentSelection::inventory(
+                SiteAgentCommandCatalog::read($objects,$this->uid),$this->cli,$args['module'] ?? null
+            )];
         }
         if (in_array($name,['pages_list','pages_create','pages_read','pages_edit','pages_delete'],true)) {
             return (new SiteAgentPages($this->uid))->call($name,$args,$catalog[$name]['inputSchema']);
         }
         $keys = $catalog[$name]['inputSchema']['required'];
-        if (!is_array($args) || array_diff($keys,array_keys($args)) || array_diff(array_keys($args),$keys)) throw new DomainException('Invalid arguments');
+        if (!is_array($args) || array_diff($keys,array_keys($args)) || array_diff(array_keys($args),$keys)) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
         [$area,$operation] = explode('_',$name);
         $id = $args['id'] ?? 0;
         if ($area !== 'settings' && (!is_int($id) || $id < 1)) throw new DomainException('Invalid ID');
@@ -107,6 +115,7 @@ final class SiteAgentTools
                 if ($area === 'pages') {
                     $page = ContentOperations::get_instance()->LoadContentFromId($id,true);
                     if (!$page) throw new DomainException('Page unavailable');
+                    if ($page->Type()==='mams_protected_page') throw new DomainException('Use pages_edit with a revision for protected pages.');
                     $page->SetName($value);
                     $page->SetLastModifiedBy($this->uid);
                     $page->Save();

@@ -12,7 +12,7 @@ final class SiteAgentSelection
     /** True for the keys that are ticked by default: every native tool and the core default commands. Used by the Default button. */
     public static function isDefault($key)
     {
-        if ($key==='tool/media_upload_image') return false;
+        if (strpos($key,'tool/media_')===0) return false;
         if (strpos($key,'tool/') === 0) return !self::destructiveTool($key);
         foreach (self::DEFAULT_COMMANDS as $name) {
             if ($key === 'run/CMSCLI/'.$name) return true;
@@ -46,14 +46,14 @@ final class SiteAgentSelection
     public static function enabled($key,$saved)
     {
         // Until an administrator saves a selection, destructive native tools stay off.
-        if ($saved === null) return $key!=='tool/media_upload_image' && !self::destructiveTool($key);
+        if ($saved === null) return strpos($key,'tool/media_')!==0 && !self::destructiveTool($key);
         return in_array($key,$saved,true);
     }
 
     /** True for a native tool whose name says it deletes or removes data, for example tool/pages_delete. */
     public static function destructiveTool($key)
     {
-        return strpos($key,'tool/') === 0 && (bool)preg_match('/(^|_)(delete|remove)(_|$)/D',substr($key,5));
+        return $key==='tool/media_move' || strpos($key,'tool/') === 0 && (bool)preg_match('/(^|_)(delete|remove)(_|$)/D',substr($key,5));
     }
 
     /** True only when an administrator has ticked this key. Discovered commands are off until then. */
@@ -66,7 +66,7 @@ final class SiteAgentSelection
     public static function group($name)
     {
         $prefix = explode('_',$name,2)[0];
-        return ['pages'=>'Pages','settings'=>'Preferences','module'=>'Modules'][$prefix] ?? 'Tools';
+        return ['media'=>'Media','pages'=>'Pages','settings'=>'Preferences','module'=>'Modules'][$prefix] ?? 'Tools';
     }
 
     public static function subject($provider,$name)
@@ -81,24 +81,33 @@ final class SiteAgentSelection
         return $subjects[$prefix] ?? 'CMSCLI';
     }
 
-    public static function inventory($inventory,$saved,$uid)
+    /** Use exactly the entries allowed by tools/list, including its user-specific checks. */
+    public static function inventory($inventory,$entries,$filter=null)
     {
         $modules=[];
         foreach ($inventory['modules'] as $module=>$commands) {
+            if ($filter!==null && $module!==$filter) continue;
             foreach ($commands as $cmd) {
-                if ($module!=='CMSCLI' && empty($cmd['exposed'])) continue;
-                if ($module!=='CMSCLI') {
-                    if (in_array("run/$module/".$cmd['name'],$saved ?? [],true)) $modules[$module][]=$cmd;
-                    continue;
+                $entry=$entries[$cmd['name']] ?? null;
+                if (!$entry || $entry['module']!==$module) continue;
+                $schema=$entry['tool']['inputSchema'];
+                $cmd['description']=$entry['tool']['description'];
+                // CLI file and stdin options are not part of the MCP contract.
+                if ($module==='CMSCLI') {
+                    foreach (['options','operands'] as $kind) {
+                        $cmd[$kind]=array_values(array_filter($cmd[$kind],static function ($arg) use ($schema) {
+                            return isset($schema['properties']->{$arg['name']});
+                        }));
+                    }
                 }
-                if (!empty($cmd['exposed']) && $saved!==null) {
-                    if ($module==='CMSCLI' && isset(SiteAgentDeployment::PERMISSIONS[$cmd['name']]) &&
-                        !SiteAgentDeployment::permitted($uid,$cmd['name'])) continue;
-                    if ($module==='CMSCLI' && $cmd['name']==='config-set' && !UserOperations::get_instance()->UserInGroup($uid,1)) continue;
-                    if (in_array("run/$module/".$cmd['name'],$saved,true) && check_permission($uid,$cmd['permission'])) $modules[$module][]=$cmd;
-                    continue;
-                }
-                if (self::enabled("cli/$module/".$cmd['name'],$saved)) $modules[$module][]=$cmd;
+                if ($filter!==null) $cmd['inputSchema']=$schema;
+                $modules[$module][]=$cmd;
+            }
+        }
+        if ($filter!==null) {
+            $inventory['unavailable']=array_values(array_intersect($inventory['unavailable'],[$filter]));
+            if (isset($modules[$filter]) && $filter!=='CMSCLI') {
+                $inventory['version']=cms_utils::get_module($filter)->GetVersion();
             }
         }
         $inventory['modules']=(object)$modules;

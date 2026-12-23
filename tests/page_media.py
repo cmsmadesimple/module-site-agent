@@ -1,5 +1,6 @@
 """Run against the local CMSMS fixture using system Python with requests."""
 import base64
+import hashlib
 import json
 from pathlib import Path
 import secrets
@@ -23,6 +24,54 @@ def call(tool, args, denied=False):
     assert bool(result.get('isError')) == denied, (tool, result)
     if not denied:
         return json.loads(result['content'][0]['text'])['value']
+
+def check_media():
+    directory = image.parent / name
+    path = name + '/test.png'
+    target = name + '/moved.png'
+    # Generate a PNG large enough for multiple requests without an external image dependency.
+    data = subprocess.check_output(['php8.3', '-r',
+        '$im=imagecreatetruecolor(200,150);'
+        'for($i=0;$i<30000;$i++) imagesetpixel($im,$i%200,intdiv($i,200),mt_rand(0,16777215));'
+        'imagepng($im);'])
+    assert len(data) > 46080
+    encoded = base64.b64encode(data).decode()
+    upload = dict(path=path, data_base64=encoded)
+    call('media_mkdir', {'directory':name})
+    try:
+        call('media_upload', dict(upload, path='../'+name+'.png'), True)
+        call('media_upload', dict(upload, path=name+'/wrong.webp'), True)
+        params = dict(path=path, total_bytes=len(data), source_sha256=hashlib.sha256(data).hexdigest())
+        for offset in range(0, len(data), 46080):
+            chunk = data[offset:offset+46080]
+            args = dict(params, offset=offset, data_base64=base64.b64encode(chunk).decode())
+            if offset:
+                call('media_upload', dict(args, offset=offset-1), True)
+            result = call('media_upload', args)
+            if offset+len(chunk) < len(data):
+                assert result['next_offset'] == offset+len(chunk) and not (directory/'test.png').exists()
+        call('media_upload', upload, True)
+        assert call('media_list', {'directory':name})['items'] == [{'path':path,'directory':False}]
+        assert call('media_info', {'path':path}) == result
+        downloaded = bytearray()
+        while True:
+            part = call('media_download', dict(path=path, expected=result['sha256'], offset=len(downloaded)))
+            downloaded.extend(base64.b64decode(part['data_base64']))
+            if part['next_offset'] is None:
+                break
+            assert part['next_offset'] == len(downloaded)
+        assert hashlib.sha256(downloaded).hexdigest() == result['sha256']
+        change = dict(path=path, expected=result['sha256'], confirm=True)
+        call('media_move', dict(change, destination=target, expected='0'*64), True)
+        call('media_move', dict(change, destination=target))
+        change['path'] = target
+        call('media_delete', dict(change, confirm=False), True)
+        call('media_delete', change)
+        assert not (directory/'moved.png').exists()
+    finally:
+        for filename in ['test.png','moved.png','wrong.webp']:
+            (directory/filename).unlink(missing_ok=True)
+        directory.rmdir()
 
 records = json.loads(manage('create'))
 saved = manage('selection-backup')
@@ -55,6 +104,12 @@ try:
     url = call('media_upload_image', upload)['url']
     assert url.endswith('/images/'+image.name) and image.read_bytes().startswith(bytes.fromhex('89504e470d0a1a0a'))
     call('media_upload_image', upload, True)
+    call('media_list', {}, True)
+    selected = json.loads(json.loads(manage('selection-backup')))
+    selected.extend('tool/media_'+op for op in ['list','info','mkdir','upload','download','move','delete'])
+    manage('selection-restore', json.dumps(json.dumps(selected)))
+    check_media()
+    print('Authenticated media transfer, checksum, folder and confirmation checks passed.')
     print('Local MCP page HTML, widget, named blocks, plain text, permissions, revision and image upload checks passed.')
 finally:
     image.unlink(missing_ok=True)

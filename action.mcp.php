@@ -55,9 +55,15 @@ try {
     case 'tools/call':
         try {
             $result=$tools->call($msg['params']['name'] ?? '',$msg['params']['arguments'] ?? []);
-            $reply['result']=['content'=>[['type'=>'text','text'=>json_encode($result,JSON_THROW_ON_ERROR)]]];
+            $reply['result']=['content'=>[['type'=>'text','text'=>json_encode($result,JSON_THROW_ON_ERROR)]],
+                'structuredContent'=>['success'=>true,'result'=>$result]];
         } catch (DomainException $e) {
-            $reply['result']=['isError'=>true,'content'=>[['type'=>'text','text'=>$e->getMessage()]]];
+            $reply['result']=SiteAgentToolError::response($e);
+        } catch (Throwable $e) {
+            audit('','SiteAgent',get_class($e).' at '.basename($e->getFile()).':'.$e->getLine());
+            $reply['result']=SiteAgentToolError::response(new SiteAgentToolError(
+                'COMMAND_FAILED','SiteAgent could not complete this tool call. Check the CMSMS admin log.'
+            ));
         }
         break;
     default: throw new DomainException('Unknown method',-32601);

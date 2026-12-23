@@ -24,6 +24,7 @@ if ($manage) {
     $saved = SiteAgentSelection::saved();
     foreach ((new SiteAgentTools($uid))->available() as $tool) {
         $groups[SiteAgentSelection::group($tool['name'])]['MCP tools']['tool/'.$tool['name']]=$tool['name'];
+        if (in_array($tool['name'],['media_info','media_list','media_download'],true)) $readonlyKeys['tool/'.$tool['name']]=true;
         if (SiteAgentSelection::destructiveTool('tool/'.$tool['name'])) $destructiveKeys['tool/'.$tool['name']]=true;
     }
     try {
@@ -75,6 +76,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $
             return;
         }
     }
+    if ($manage && isset($params['save_media'])) {
+        if (SiteAgentMediaSettings::save($this,$params)) {
+            $this->SetMessage($this->Lang('media_saved'));
+            audit(0,'SiteAgent','Media settings updated by CMSMS user '.(int)$uid);
+        } else {
+            $this->SetError($this->Lang('media_invalid'));
+        }
+        $this->RedirectToAdminTab('media');
+    }
     if (isset($params['save_commands']) && $manage) {
         $posted=$params['commands'] ?? [];
         if (is_array($posted) && !array_filter($posted,function ($v) { return !is_string($v); }) &&
@@ -101,7 +111,7 @@ foreach ($groups as $module=>$sections) {
     foreach ($sections as $section=>$items) {
         foreach ($items as $key=>$name) {
             $checked=strpos($key,'run/')===0 ? in_array($key,$saved ?? [],true) : SiteAgentSelection::enabled($key,$saved);
-            $rows[$module][]=['key'=>$key,'name'=>$name,'checked'=>$checked,'readonly'=>isset($readonlyKeys[$key]),'default'=>SiteAgentSelection::isDefault($key),'destructive'=>isset($destructiveKeys[$key])];
+            $rows[$module][]=['key'=>$key,'name'=>$name,'disabled'=>false,'checked'=>$checked,'readonly'=>isset($readonlyKeys[$key]),'default'=>SiteAgentSelection::isDefault($key),'destructive'=>isset($destructiveKeys[$key])];
         }
     }
 }
@@ -109,6 +119,12 @@ $smarty=cmsms()->GetSmarty();
 $tpl=$smarty->CreateTemplate($this->GetTemplateResource('defaultadmin.tpl'),null,null,$smarty);
 $tpl->assign(['mod'=>$this,'actionid'=>$id,'manage'=>$manage,'groups'=>$rows,'revision'=>$revision ?? '',
     'nonce'=>$_SESSION['siteagent_nonce'],'endpoint'=>$url]);
+if ($manage) {
+    $areas=SiteAgentMediaSettings::AREAS;
+    $tpl->assign(['media'=>SiteAgentMediaSettings::get(),'media_areas'=>$areas,
+        'media_extensions'=>array_unique(array_merge(...array_values($areas))),
+        'media_revision'=>SiteAgentMediaSettings::revision(),'media_limit'=>SiteAgentMediaSettings::limit()]);
+}
 $tpl->assign(['oauth_redirect'=>$pending['redirect_uri'] ?? '', 'oauth_digest'=>hash('sha256',json_encode($pending))]);
 if ($pending) {
     $assets = __DIR__.'/assets/';

@@ -124,8 +124,8 @@ final class SiteAgentPages
             $add('pages_list','List accessible pages in hierarchy order',['parent_id'=>$id],[]);
         }
         if ($this->canEdit()) {
-            $add('pages_read','Read an editable standard page with all its fields, content blocks and revision',['id'=>$id],['id']);
-            $add('pages_edit','Update any listed field of a page using the revision from pages_read. Send only the fields to change. Moving a page to the root is not supported.',
+            $add('pages_read','Read an editable standard or MAMS protected page with all its fields, content blocks and revision',['id'=>$id],['id']);
+            $add('pages_edit','Update any listed field of a page using the revision from pages_read. Send only the fields to change. MAMS protected pages support title, menu text, content blocks, template and design. Moving a page to the root is not supported.',
                 array_merge(['id'=>$id,'revision'=>['type'=>'string']],$fields,$content),['id','revision']);
         }
         if ($this->canEdit() && check_permission($this->uid,'Remove Pages')) {
@@ -217,7 +217,11 @@ final class SiteAgentPages
             'metadata'=>(string)$page->Metadata(),'pagedata'=>$prop('pagedata'),
             'body_html'=>$prop('content_en'),'content_blocks'=>$blocks,
             'created'=>$page->GetCreationDate(),'modified'=>$page->GetModifiedDate(),'last_modified_by'=>(int)$page->LastModifiedBy()];
+        if ($page->Type()==='mams_protected_page') {
+            $data = array_replace($data, $page->getProtectedEditorState());
+        }
         $data['revision'] = hash('sha256',serialize($data));
+        unset($data['access_revision']);
         return $data;
     }
 
@@ -242,7 +246,7 @@ final class SiteAgentPages
 
     private function checkedHtml($html, $existing)
     {
-        if (!check_permission($this->uid,'Manage All Content')) throw new DomainException('HTML editing requires Manage All Content');
+        if (!check_permission($this->uid,'Manage All Content')) throw new SiteAgentToolError('PERMISSION_DENIED','HTML editing requires Manage All Content');
         // Static CMS embed directives may stay, but not grow in number beyond what this block already holds.
         $include = '~\{(?:include\s+file=(["\x27])[A-Za-z0-9_./:-]+\1|cms_module(?:\s+[a-zA-Z_]+=(["\x27])[a-zA-Z0-9_-]+\2)+|ldelim|rdelim)\s*\}~';
         preg_match_all($include,$existing,$old);
@@ -324,7 +328,7 @@ final class SiteAgentPages
     {
         $properties = (array)$schema['properties'];
         if (!is_array($args) || array_diff(array_keys($args),array_keys($properties)) ||
-            array_diff($schema['required'],array_keys($args))) throw new DomainException('Invalid arguments');
+            array_diff($schema['required'],array_keys($args))) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
         foreach ($args as $key=>$v) {
             $spec=$properties[$key];
             switch ($spec['type']) {
@@ -383,23 +387,33 @@ final class SiteAgentPages
                 if (!$this->canEdit($id)) throw new DomainException('Page unavailable');
                 $this->db->GetOne('SELECT content_id FROM '.$table.' WHERE content_id=? LIMIT 1 FOR UPDATE',[$id]);
                 $page=$ops->LoadContentFromId($id,true);
-                if (!$page || $page->Type()!=='content') throw new DomainException('Standard page required');
+                $protected = $page instanceof \MAMS\ProtectedPage && $page->Type()==='mams_protected_page';
+                if ($protected && in_array($name,['pages_read','pages_edit'],true)) {
+                    if (!is_callable([$page,'getProtectedEditorState']) || !is_callable([$page,'fillProtectedPageEdit'])) {
+                        throw new DomainException('Update MAMS to support protected page editing.');
+                    }
+                    $supported=['id','revision','title','menu_text','template_id','design_id','body_text','body_html','content_blocks','content_blocks_html'];
+                    $unsupported=array_diff(array_keys($args),$supported);
+                    if ($unsupported) throw new SiteAgentToolError('UNSUPPORTED_FIELDS','Unsupported protected page fields: '.implode(', ',$unsupported),['fields'=>array_values($unsupported)]);
+                } elseif (!$page || $page->Type()!=='content') {
+                    throw new SiteAgentToolError('UNSUPPORTED_CONTENT_TYPE','Standard page required',['content_type'=>$page ? $page->Type() : null]);
+                }
                 $editing=true;
                 if ($name!=='pages_read') {
                     $lock=$this->pageLock($id);
-                    if ($lock && (int)$lock['uid']!==(int)$this->uid) throw new DomainException('The page is open in the admin editor for another user. Try again when it is closed.');
+                    if ($lock && (int)$lock['uid']!==(int)$this->uid) throw new SiteAgentToolError('PAGE_LOCKED','The page is open in the admin editor for another user. Try again when it is closed.');
                     $ownLock=$lock;
                 }
                 if ($name==='pages_delete') {
-                    if (!check_permission($this->uid,'Remove Pages')) throw new DomainException('Page deletion is not permitted');
+                    if (!check_permission($this->uid,'Remove Pages')) throw new SiteAgentToolError('PERMISSION_DENIED','Page deletion is not permitted');
                     if ($page->DefaultContent()) throw new DomainException('The default page cannot be deleted');
                     if ((int)$this->db->GetOne('SELECT COUNT(*) FROM '.$table.' WHERE parent_id=?',[$id]) > 0) throw new DomainException('Delete the child pages first');
-                    if ($args['revision']!==$this->snapshot($page)['revision']) throw new DomainException('Page changed. Read it again.');
+                    if ($args['revision']!==$this->snapshot($page)['revision']) throw new SiteAgentToolError('REVISION_CONFLICT','Page changed. Read it again.');
                     $deleted=['id'=>$id,'title'=>$page->Name(),'deleted'=>true];
                     $page->Delete();
                 }
                 if ($name==='pages_edit') {
-                    if ($args['revision']!==$this->snapshot($page)['revision']) throw new DomainException('Page changed. Read it again.');
+                    if ($args['revision']!==$this->snapshot($page)['revision']) throw new SiteAgentToolError('REVISION_CONFLICT','Page changed. Read it again.');
                     if (!array_diff(array_keys($args),['id','revision'])) throw new DomainException('Supply at least one field to change');
                     $this->checkTemplateAndDesign($args);
                     if (isset($args['parent_id'])) {
@@ -415,7 +429,11 @@ final class SiteAgentPages
                 }
             }
             if ($name==='pages_create' || $name==='pages_edit') {
-                if (isset($args['template_id'])) $page->FillParams(['template_id'=>$args['template_id']],true);
+                if (isset($args['template_id'])) {
+                    $template=['template_id'=>$args['template_id']];
+                    if ($editing && $protected) $page->fillProtectedPageEdit($template);
+                    else $page->FillParams($template,true);
+                }
                 $params=[];
                 foreach (self::FIELDS as $key=>$spec) {
                     if (!array_key_exists($key,$args)) continue;
@@ -444,7 +462,8 @@ final class SiteAgentPages
                     if (!in_array($block,$this->blockIds($page),true)) throw new DomainException('Unknown content block '.$block);
                     $blockValues[$block]=$this->checkedHtml($html,(string)$page->GetPropertyValue($block));
                 }
-                $page->FillParams($params,$editing);
+                if ($editing && $protected) $page->fillProtectedPageEdit($params);
+                else $page->FillParams($params,$editing);
                 foreach ($blockValues as $block=>$text) $page->SetPropertyValue($block,$text);
                 if ($name==='pages_create') $page->SetOwner($this->uid);
                 // A property-only edit does not need the default content block. Creating a page, changing its template or writing body content does.

@@ -1,3 +1,16 @@
+<h4>Version 0.6.0</h4>
+<p><strong>SiteAgent is experimental. Use it with caution.</strong> Test on a copy of your site first. Back up your files and database before enabling commands that can change or delete content.</p>
+<p>The optional News, LISE and MAMS packages contain experimental third-party patches. The official module developers did not provide these patches. <strong>Use at your own risk!</strong></p>
+<ul>
+    <li>Filter discovery by user permissions for participating modules and check again on execution. Return structured MCP errors alongside readable messages.</li>
+    <li>Keep local file arguments out of supported MCP workflows. The MAMS companion adds inline property previews and confirmed updates. LISE checks instance permissions and item ownership.</li>
+    <li>Filter module_commands by module to inspect enabled MCP arguments and the module version. Built-in import descriptions now explain inline content.</li>
+    <li>Check user-defined tag syntax with preview before saving. Invalid PHP is rejected and successful saves return a verified checksum.</li>
+    <li>Read and edit supported MAMS protected page fields while preserving membership restrictions.</li>
+    <li>Choose allowed media folders, file types and size limits. Manage public images, documents and import files through separately enabled tools.</li>
+    <li>Read database templates by name or ID and check revisions before updating shared content.</li>
+    <li>Use the optional patched News, LISE and MAMS XML packages from the SiteAgent release for the corresponding module features. The News companion keeps article URLs working when you publish drafts, change slugs or unpublish articles. LISE supports instance-specific template editing, batch previews, imports, exports and rollback.</li>
+</ul>
 <h4>Version 0.5.1</h4>
 <ul>
     <li>pages_edit now finds content blocks defined in a parent template, so pages that use Smarty inheritance ({extends file="cms_template:Master"}) can change template and design. A property-only edit no longer needs the default content block.</li>

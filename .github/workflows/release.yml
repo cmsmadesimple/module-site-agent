@@ -22,4 +22,32 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
+      # Pin companion snapshots to the SiteAgent release they were tested with.
+      - name: Verify companion packages
+        if: github.ref_name == 'v0.6.0'
+        working-directory: .github/companions/v0.6.0
+        run: sha256sum --check --strict SHA256SUMS
+
       - uses: magalh/cmsms-module-release-action@v1
+
+      - name: Use the reviewed implementation list as release notes
+        if: github.ref_name == 'v0.6.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --notes-file .github/release-notes/v0.6.0.md
+
+      - name: Attach optional News, LISE and MAMS packages
+        if: github.ref_name == 'v0.6.0'
+        working-directory: .github/companions/v0.6.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          existing=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
+          for file in News-2.51.15-siteagent.1.xml LISE-1.5.8-siteagent.1.xml MAMS-1.2.3-siteagent.1.xml; do
+            if grep -Fxq "$file" <<< "$existing"; then
+              gh release download "$GITHUB_REF_NAME" --pattern "$file" --output - | cmp "$file" -
+            else
+              gh release upload "$GITHUB_REF_NAME" "$file"
+            fi
+          done

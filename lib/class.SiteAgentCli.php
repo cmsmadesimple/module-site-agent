@@ -8,8 +8,6 @@ final class SiteAgentCli
 {
     const BUILTINS = [
         'about'=>['View Tag Help',''],
-        'gcb-get'=>['Modify Templates','name'],
-        'template-export'=>['Modify Templates','name'],
         'udt-export'=>['Modify User-defined Tags','name'],
         'design-export'=>['Manage Designs','name'],
         'module-install'=>['Modify Modules','module'],
@@ -65,11 +63,44 @@ final class SiteAgentCli
     ];
 
     /** @return array name => [permission, argument names] for the CMSCLI built-ins */
+    /** MCP transports content directly, unlike the CLI help for the same commands. */
+    private const DESCRIPTIONS = [
+        'design-export'=>'Return a design as XML.',
+        'design-import'=>'Import design XML supplied in content.',
+        'stylesheet-export'=>'Return stylesheet CSS.',
+        'stylesheet-import'=>'Save CSS supplied in content.',
+        'udt-export'=>'Return the source of a user-defined tag.',
+        'udt-import'=>'Validate a user-defined tag body supplied in content. Use preview to check without saving.',
+        'template-export'=>'Read a database template by name or ID, including its revision.',
+        'template-import'=>'Save template content. Read first and pass the current revision as expected.',
+        'gcb-get'=>'Read a generic template by name or ID, including its revision.',
+        'gcb-set'=>'Save generic template content. Read first and pass the current revision as expected.',
+    ];
+
+    public static function description($cmd)
+    {
+        return self::DESCRIPTIONS[$cmd->getName()] ?? ($cmd->getShortDescription() ?: $cmd->getDescription());
+    }
+
     public static function builtins()
     {
         $builtins=self::BUILTINS;
         foreach (SiteAgentDeployment::PERMISSIONS as $name=>$permission) $builtins[$name]=[$permission,''];
         return $builtins;
+    }
+
+    /** An optional provider hook gates discovery and is checked again with the bound arguments. */
+    private static function permitted($uid,$module,$cmd,$args=null)
+    {
+        $provider=cms_utils::get_module($module);
+        if (!$provider || $uid<1) return false;
+        if (!method_exists($provider,'canRunSiteAgentCommand')) return true;
+        try {
+            return $provider->canRunSiteAgentCommand((int)$uid,$cmd,$args)===true;
+        } catch (Throwable $e) {
+            audit('','SiteAgent','Permission check failed for '.$module.': '.get_class($e));
+            return false;
+        }
     }
 
     /**
@@ -80,15 +111,26 @@ final class SiteAgentCli
     {
         $layout=[];
         $valid='/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/D';
+        $local=is_callable([$cmd,'getCliOnlyOptions']) ? $cmd->getCliOnlyOptions() : [];
         foreach ($cmd->getOptions() as $option) {
             $key=$option->getName();
+            // Never forward CLI filesystem overrides to a discovered command.
+            if (in_array($key,$local,true) || in_array($key,['file','filename','path'],true)) continue;
             if (!is_string($key) || !preg_match($valid,$key) || isset($layout[$key])) return null;
             $mode=$option->getMode();
             $layout[$key]=['kind'=>'option','object'=>$option,
                 'type'=>$mode===\GetOpt\GetOpt::NO_ARGUMENT ? 'boolean' : ($mode===\GetOpt\GetOpt::MULTIPLE_ARGUMENT ? 'array' : 'string')];
         }
+        $localOperands=is_callable([$cmd,'getCliOnlyOperands']) ? $cmd->getCliOnlyOperands() : [];
+        $hidden=false;
         foreach ($cmd->getOperands() as $operand) {
             $key=$operand->getName();
+            if (in_array($key,$localOperands,true) && !$operand->isRequired()) {
+                $hidden=true;
+                continue;
+            }
+            // Skipping a positional argument in the middle would shift all later values.
+            if ($hidden || in_array($key,['file','filename','path'],true)) return null;
             if (!is_string($key) || !preg_match($valid,$key)) return null;
             if (isset($layout[$key])) $key='operand-'.$key;
             if (isset($layout[$key])) return null;
@@ -120,7 +162,7 @@ final class SiteAgentCli
             foreach ($commands as $name=>$cmd) {
                 if (!in_array('run/'.$module.'/'.$name,$saved,true)) continue;
                 if ($module!=='CMSCLI') {
-                    // Discovered command: the module can enforce additional permissions in handle().
+                    if (!self::permitted($uid,$module,$cmd)) continue;
                     $layout=self::layout($cmd);
                     if ($layout===null || isset($entries[$name]) || isset($builtins[$name])) continue;
                     $description=$cmd->getShortDescription() ?: $cmd->getDescription();
@@ -147,7 +189,7 @@ final class SiteAgentCli
                     $schema=SiteAgentDeployment::schema($name);
                     if (!$schema) continue;
                     $entries[$name]=['module'=>$module,'command'=>$cmd,'tool'=>['name'=>$name,
-                        'description'=>$cmd->getShortDescription() ?: $cmd->getDescription(),
+                        'description'=>self::description($cmd),
                         'inputSchema'=>$schema]];
                     continue;
                 }
@@ -160,7 +202,7 @@ final class SiteAgentCli
                     $properties[$key]=['type'=>$flag?'boolean':'string','description'=>($option ?: $operand)->getDescription()];
                     if ($operand && $operand->isRequired()) $required[]=$key;
                 }
-                $entries[$name]=['module'=>$module,'command'=>$cmd,'tool'=>['name'=>$name,'description'=>$cmd->getShortDescription() ?: $cmd->getDescription(),
+                $entries[$name]=['module'=>$module,'command'=>$cmd,'tool'=>['name'=>$name,'description'=>self::description($cmd),
                     'inputSchema'=>['type'=>'object','properties'=>(object)$properties,'required'=>$required,'additionalProperties'=>false]]];
             }
         }
@@ -170,7 +212,7 @@ final class SiteAgentCli
     {
         $cmd=$entry['command'];
         $module=$entry['module'] ?? null;
-        if (!is_string($module)) throw new DomainException('Tool unavailable or permission denied');
+        if (!is_string($module)) throw new SiteAgentToolError('TOOL_UNAVAILABLE','Tool unavailable or permission denied');
         if ($module!=='CMSCLI') return self::runDiscovered($uid,$name,$entry,$args);
         if ($module==='CMSCLI' && isset(SiteAgentDeployment::PERMISSIONS[$name])) {
             return SiteAgentDeployment::run($uid,$name,$cmd,$args);
@@ -178,7 +220,7 @@ final class SiteAgentCli
         $schema=$entry['tool']['inputSchema'];
         $props=(array)$schema['properties'];
         if (!is_array($args) || array_diff(array_keys($args),array_keys($props)) ||
-            array_diff($schema['required'],array_keys($args))) throw new DomainException('Invalid arguments');
+            array_diff($schema['required'],array_keys($args))) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
         foreach ($args as $key=>$v) {
             if ($props[$key]['type']==='boolean' ? !is_bool($v) : !is_string($v)) throw new DomainException('Invalid '.$key);
         }
@@ -190,10 +232,6 @@ final class SiteAgentCli
             $text = file_get_contents(SiteAgentCliRuntime::aboutFile($cmd));
             if ($text === false) throw new DomainException('CMSCLI help is unavailable');
             return ['value'=>trim($text)];
-        }
-        if (in_array($name,['template-export','gcb-get'],true) &&
-            !check_permission($uid,'Modify Templates') && !CmsLayoutTemplate::user_can_edit($args['name'],$uid)) {
-            throw new DomainException('Template unavailable');
         }
         if ($name === 'design-export' && !UserOperations::get_instance()->UserInGroup($uid,1)) {
             throw new DomainException('Administrator group required to export a complete design');
@@ -281,19 +319,19 @@ final class SiteAgentCli
     {
         $key=$entry['key'] ?? null;
         if (!is_string($key) || $key!=='run/'.$entry['module'].'/'.$name || !SiteAgentSelection::allows($key)) {
-            throw new DomainException('Tool unavailable or permission denied');
+            throw new SiteAgentToolError('TOOL_UNAVAILABLE','Tool unavailable or permission denied');
         }
         $cmd=$entry['command'] ?? null;
-        if (!$cmd instanceof \CMSMS\CLI\GetOptExt\Command) throw new DomainException('Tool unavailable or permission denied');
+        if (!$cmd instanceof \CMSMS\CLI\GetOptExt\Command) throw new SiteAgentToolError('TOOL_UNAVAILABLE','Tool unavailable or permission denied');
         $layout=self::layout($cmd);
-        if ($layout===null || !is_array($args)) throw new DomainException('Invalid arguments');
+        if ($layout===null || !is_array($args)) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
         if ($name !== $cmd->getName()) {
-            if (array_key_exists('instance',$args)) throw new DomainException('Invalid arguments');
+            if (array_key_exists('instance',$args)) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
             $args['instance']=$entry['module'];
         }
-        if (array_diff(array_keys($args),array_keys($layout))) throw new DomainException('Invalid arguments');
+        if (array_diff(array_keys($args),array_keys($layout))) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
         foreach ($layout as $k=>$item) {
-            if ($item['kind']==='operand' && $item['object']->isRequired() && !array_key_exists($k,$args)) throw new DomainException('Invalid arguments');
+            if ($item['kind']==='operand' && $item['object']->isRequired() && !array_key_exists($k,$args)) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
         }
         $options=[]; $operands=[]; $gap=false;
         foreach ($layout as $key=>$item) {
@@ -303,26 +341,26 @@ final class SiteAgentCli
             }
             $value=$args[$key];
             if ($item['type']==='boolean') {
-                if (!is_bool($value)) throw new DomainException('Invalid arguments');
+                if (!is_bool($value)) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
                 if ($value && $item['kind']==='option') {
                     $options[]=$item['object']->getLong() ? '--'.$item['object']->getLong() : '-'.$item['object']->getShort();
                 }
                 continue;
             }
             $parts=$item['type']==='array' ? $value : [$value];
-            if (!is_array($parts) || !array_is_list($parts) || count($parts)>100) throw new DomainException('Invalid arguments');
+            if (!is_array($parts) || !array_is_list($parts) || count($parts)>100) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
             foreach ($parts as $v) {
-                if (!is_string($v) || strlen($v)>65536) throw new DomainException('Invalid arguments');
+                if (!is_string($v) || strlen($v)>65536) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
             }
             if ($item['kind']==='operand') {
-                if ($gap) throw new DomainException('Invalid arguments');
+                if ($gap) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
                 foreach ($parts as $v) $operands[]=$v;
                 continue;
             }
             foreach ($parts as $v) {
                 if ($item['object']->getLong()) $options[]='--'.$item['object']->getLong().'='.$v;
                 elseif ($v!=='') $options[]='-'.$item['object']->getShort().$v;
-                else throw new DomainException('Invalid arguments');
+                else throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
             }
         }
         // An argv array goes to the command's own option parser. Nothing here reaches a shell.
@@ -333,7 +371,10 @@ final class SiteAgentCli
         try {
             $parser->process($argv);
         } catch (\GetOpt\ArgumentException $e) {
-            throw new DomainException('Invalid arguments');
+            throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
+        }
+        if (!self::permitted($uid,$entry['module'],$cmd,$args)) {
+            throw new SiteAgentToolError('PERMISSION_DENIED','Permission denied for this operation.');
         }
         ob_start();
         try {
@@ -343,7 +384,7 @@ final class SiteAgentCli
             $cmd->handle();
             $output=ob_get_contents();
         } catch (RuntimeException $e) {
-            throw new DomainException('CMSCLI could not complete this command. Check the target and arguments.');
+            throw new SiteAgentToolError('COMMAND_FAILED','CMSCLI could not complete this command. Check the target and arguments.');
         } finally {
             ob_end_clean();
         }
@@ -364,7 +405,7 @@ final class SiteAgentCli
             $cmd->handle();
             $output=ob_get_contents();
         } catch (RuntimeException $e) {
-            throw new DomainException('CMSCLI could not complete this command. Check the target and arguments.');
+            throw new SiteAgentToolError('COMMAND_FAILED','CMSCLI could not complete this command. Check the target and arguments.');
         } finally {
             ob_end_clean();
         }
