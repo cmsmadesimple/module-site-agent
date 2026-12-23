@@ -28,13 +28,32 @@ jobs:
         working-directory: .github/companions/v0.6.0
         run: sha256sum --check --strict SHA256SUMS
 
-      - uses: magalh/cmsms-module-release-action@v1
-
-      - name: Use the reviewed implementation list as release notes
-        if: github.ref_name == 'v0.6.0'
+      - name: Prepare release with the matching changelog
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" --notes-file .github/release-notes/v0.6.0.md
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          notes="$RUNNER_TEMP/release-notes.md"
+          python3 .github/release_notes.py "$tag" > "$notes"
+          git merge-base --is-ancestor HEAD origin/main
+
+          # The shared action uploads to an existing release. Keep it private until
+          # both the implementation list and the packages are ready.
+          if gh release view "$tag" --json body > "$RUNNER_TEMP/existing-release.json"; then
+            jq -e --rawfile notes "$notes" '.body | contains($notes | rtrimstr("\n"))' \
+              "$RUNNER_TEMP/existing-release.json" || {
+                echo "::error::Existing release notes differ from the changelog. Review them before retrying."
+                exit 1
+              }
+          else
+            flags=()
+            if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$tag" --verify-tag --draft --title "SiteAgent $tag" \
+              --notes-file "$notes" "${flags[@]}"
+          fi
+
+      - uses: magalh/cmsms-module-release-action@v1
 
       - name: Attach optional News, LISE and MAMS packages
         if: github.ref_name == 'v0.6.0'
@@ -51,3 +70,20 @@ jobs:
               gh release upload "$GITHUB_REF_NAME" "$file"
             fi
           done
+
+      - name: Verify the changelog and packages before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          release="$RUNNER_TEMP/release.json"
+          gh release view "$tag" --json body,assets,isDraft > "$release"
+          jq -e --rawfile notes "$RUNNER_TEMP/release-notes.md" --arg prefix "SiteAgent-${tag#v}." '
+            [.assets[] | select(.state == "uploaded" and .size > 0) | .name] as $files |
+            (.body | contains($notes | rtrimstr("\n"))) and
+            (([$prefix + "xml", $prefix + "zip", $prefix + "tar.gz"] - $files) | length == 0)
+          ' "$release"
+          if jq -e '.isDraft' "$release"; then
+            gh release edit "$tag" --draft=false
+          fi

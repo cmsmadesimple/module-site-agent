@@ -140,7 +140,7 @@ final class SiteAgentPages
     }
 
     // Content block ids of the page template, read from the template source and from every parent it extends
-    // with {extends file="cms_template:Name"}. ContentBase cannot be used for this: its parser depends on the
+    // with either CMSMS resource prefix (cms_template: or template:). ContentBase depends on the
     // {content} compiler registration, which the front controller has already taken.
     private function blockIds($page)
     {
@@ -176,7 +176,7 @@ final class SiteAgentPages
                 foreach ($e as $tag) {
                     $files = $tag[1] !== '' ? $tag[1] : ($tag[2] ?? '');
                     foreach (explode('|',$files) as $part) {
-                        if (preg_match('/^cms_template:(.+)$/D',trim($part),$p)) $queue[] = trim($p[1]);
+                        if (preg_match('/^(?:cms_)?template:(.+)$/D',trim($part),$p)) $queue[] = trim($p[1]);
                     }
                 }
             }

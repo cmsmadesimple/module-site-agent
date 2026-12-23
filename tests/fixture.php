@@ -161,7 +161,18 @@ if ($argv[1]==='selection-backup' && $user) {
     $tpl->set_name($name);
     $tpl->set_type(CmsLayoutTemplate::load($tid)->get_type_id());
     $tpl->set_owner($user->id);
-    $tpl->set_content('{content}{content block="sidebar"}{content block="footer"}');
+    if ($argv[1]==='media-setup') {
+        // Older CMSMS layouts use the template: alias for a database parent.
+        $base=new CmsLayoutTemplate();
+        $base->set_name($name.'_base');
+        $base->set_type($tpl->get_type_id());
+        $base->set_owner($user->id);
+        $base->set_content('{content}{content block="sidebar"}{block name="extra"}{/block}');
+        $base->save();
+        $tpl->set_content('{extends file="template:'.$name.'_base"}{block name="extra"}{content block="footer"}{/block}');
+    } else {
+        $tpl->set_content('{content}{content block="sidebar"}{content block="footer"}');
+    }
     $tpl->save();
     $id=$db->GetOne('SELECT content_id FROM '.$p.'content WHERE content_alias=?',[$name]);
     $page=$ops->LoadContentFromId($id);
@@ -224,8 +235,10 @@ if ($argv[1]==='selection-backup' && $user) {
     if ($child) $ops->LoadContentFromId($child)->Delete();
     $id=$db->GetOne('SELECT content_id FROM '.$p.'content WHERE owner_id=? AND content_alias=?',[$user->id,$name]);
     if ($id) $ops->LoadContentFromId($id)->Delete();
-    try { $testTemplate=CmsLayoutTemplate::load($name); } catch (CmsException $e) { $testTemplate=null; }
-    if ($testTemplate && $testTemplate->get_owner_id()==$user->id) $testTemplate->delete();
+    foreach ([$name,$name.'_base'] as $templateName) {
+        try { $testTemplate=CmsLayoutTemplate::load($templateName); } catch (CmsException $e) { continue; }
+        if ($testTemplate && $testTemplate->get_owner_id()==$user->id) $testTemplate->delete();
+    }
     $db->Execute('DELETE FROM '.$p.'module_news WHERE author_id=? AND news_data=? AND status=\'draft\'',[$user->id,$name]);
     $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
     if ($gid) Group::load($gid)->Delete();
