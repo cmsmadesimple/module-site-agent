@@ -1,5 +1,7 @@
 ## Work with one list at a time
 
+LISE was written by **@jomorg**.
+
 > [!WARNING]
 > The optional LISE package distributed with SiteAgent contains **experimental third-party patches**. These patches do **not** come from the official LISE developer. **Use at your own risk!**
 

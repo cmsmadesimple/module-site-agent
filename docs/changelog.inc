@@ -9,6 +9,7 @@
     <li>Read and edit supported MAMS protected page fields while preserving membership restrictions.</li>
     <li>Choose allowed media folders, file types and size limits. Manage public images, documents and import files through separately enabled tools.</li>
     <li>Read database templates by name or ID and check revisions before updating shared content.</li>
+    <li><strong>@jomorg</strong> is the author of LISE and MAMS. The SiteAgent patches are separate contributions.</li>
     <li>Use the optional patched News, LISE and MAMS XML packages from the SiteAgent release for the corresponding module features. The News companion keeps article URLs working when you publish drafts, change slugs or unpublish articles. LISE supports instance-specific template editing, batch previews, imports, exports and rollback.</li>
 </ul>
 <h4>Version 0.5.1</h4>

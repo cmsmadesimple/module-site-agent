@@ -13,8 +13,8 @@ Open [SiteAgent releases](https://github.com/cmsmadesimple/module-site-agent/rel
 | --- | --- |
 | `SiteAgent-0.6.0.xml` | Install SiteAgent through Module Manager. This is enough for the core page tools. |
 | `News-2.51.15-siteagent.1.xml` | Optional build of the core News module with authenticated commands and the article URL fix. Check [[News]] before upgrading. |
-| `LISE-1.5.8-siteagent.1.xml` | Optional patched LISE build for instance commands and batch imports. |
-| `MAMS-1.2.3-siteagent.1.xml` | Optional patched MAMS build for protected pages and membership commands. Requires CMSMSExt 1.5.4 and SmartyExt 1.0 or newer. |
+| `LISE-1.5.8-siteagent.1.xml` | LISE by **@jomorg**. Optional SiteAgent patch for instance commands and batch imports. |
+| `MAMS-1.2.3-siteagent.1.xml` | MAMS by **@jomorg**. Optional SiteAgent patch for protected pages and membership commands. Requires CMSMSExt 1.5.4 and SmartyExt 1.0 or newer. |
 
 The SiteAgent ZIP and tar.gz are alternative distributions. GitHub's two **Source code** downloads are repository snapshots. Choose the module XML for Module Manager.
 

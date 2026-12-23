@@ -22,8 +22,8 @@
   <version>1.5.8-beta.2-siteagent.1</version>
   <mincmsversion>2.1</mincmsversion>
   <help>PHA+T3B0aW9uYWwgTElTRSBjb21wYW5pb24gYnVpbGQgZm9yIFNpdGVBZ2VudCAwLjYuMC4gQmFjayB1cCB5b3VyIGV4aXN0aW5nIG1vZHVsZSBhbmQgZGF0YWJhc2UgYmVmb3JlIHVwZ3JhZGluZy4gU2VlIHRoZSBtb2R1bGUgaGVscCBhZnRlciBpbnN0YWxsYXRpb24uPC9wPg==</help>
-  <about>PHA+TElTRSAxLjUuOC1iZXRhLjItc2l0ZWFnZW50LjEgYnkgSm8gTW9yZyBhbmQgY29udHJpYnV0b3JzLiBQYXRjaGVkIGZvciBTaXRlQWdlbnQuIFNlZSBkb2NzL0NPUFlJTkcuPC9wPg==</about>
-  <description>LISE allows you to create lists that you can display throughout your website.</description>
+  <about>PHA+TElTRSAxLjUuOC1iZXRhLjItc2l0ZWFnZW50LjEgYnkgQGpvbW9yZyBhbmQgY29udHJpYnV0b3JzLiBQYXRjaGVkIGZvciBTaXRlQWdlbnQuIFNlZSBkb2NzL0NPUFlJTkcuPC9wPg==</about>
+  <description>LISE allows you to create lists that you can display throughout your website. Original module by @jomorg. Experimental third-party SiteAgent patch. Use at your own risk!</description>
   <file>
     <filename>/docs/</filename>
     <isdir>1</isdir>

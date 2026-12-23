@@ -1,5 +1,7 @@
 ## Edit a members-only page
 
+MAMS was written by **@jomorg**.
+
 > [!WARNING]
 > The optional MAMS package distributed with SiteAgent contains **experimental third-party patches**. These patches do **not** come from the official MAMS developer. **Use at your own risk!**
 

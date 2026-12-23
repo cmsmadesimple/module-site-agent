@@ -22,8 +22,8 @@
   <version>1.2.3-beta.2-siteagent.1</version>
   <mincmsversion>2.2.16</mincmsversion>
   <help>PHA+T3B0aW9uYWwgTUFNUyBjb21wYW5pb24gYnVpbGQgZm9yIFNpdGVBZ2VudCAwLjYuMC4gQmFjayB1cCB5b3VyIGV4aXN0aW5nIG1vZHVsZSBhbmQgZGF0YWJhc2UgYmVmb3JlIHVwZ3JhZGluZy4gU2VlIHRoZSBtb2R1bGUgaGVscCBhZnRlciBpbnN0YWxsYXRpb24uPC9wPg==</help>
-  <about>PHA+TUFNUyAxLjIuMy1iZXRhLjItc2l0ZWFnZW50LjEgYnkgSm8gTW9yZyBhbmQgY29udHJpYnV0b3JzLiBQYXRjaGVkIGZvciBTaXRlQWdlbnQuIFNlZSBkb2NzL0NPUFlJTkcuPC9wPg==</about>
-  <description>Members Area Made Simple: allow users to log in to the frontend of your site</description>
+  <about>PHA+TUFNUyAxLjIuMy1iZXRhLjItc2l0ZWFnZW50LjEgYnkgQGpvbW9yZyBhbmQgY29udHJpYnV0b3JzLiBQYXRjaGVkIGZvciBTaXRlQWdlbnQuIFNlZSBkb2NzL0NPUFlJTkcuPC9wPg==</about>
+  <description>Members Area Made Simple: allow users to log in to the frontend of your site. Original module by @jomorg. Experimental third-party SiteAgent patch. Use at your own risk!</description>
   <requires>
     <requiredname>CMSMSExt</requiredname>
     <requiredversion>1.5.4</requiredversion>
