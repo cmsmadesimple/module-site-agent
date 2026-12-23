@@ -4,7 +4,7 @@
 
 The optional News, LISE and MAMS packages contain experimental third-party patches. The official module developers did not provide these patches. **Use at your own risk!**
 
-[SiteAgent Wiki on GitHub](https://github.com/cmsmadesimple/module-site-agent/wiki)
+[Installation](https://github.com/cmsmadesimple/module-site-agent/blob/main/.github/wiki/Installation.md) · [All guides](https://github.com/cmsmadesimple/module-site-agent/tree/main/.github/wiki) · [SiteAgent Wiki](https://github.com/cmsmadesimple/module-site-agent/wiki)
 
 This list shows every native tool and every CMSCLI built-in command that SiteAgent can offer. An administrator ticks the ones to expose on the MCP commands tab. Commands from other installed modules are discovered at runtime and are not listed here.
 
