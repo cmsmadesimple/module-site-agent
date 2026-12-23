@@ -12,6 +12,7 @@
     </div>
     <div class="sa-body">
       <dl class="sa-permissions">
+        <div><dt>{$mod->Lang('consent_client_destination')|escape}</dt><dd>{$client_origin|escape}</dd></div>
         <div><dt><span class="sa-glyph sa-sliders" aria-hidden="true"></span>{$mod->Lang('consent_command_access')|escape}</dt><dd>{$mod->Lang('consent_command_access_text')|escape}</dd></div>
         <div><dt><span class="sa-glyph sa-clock" aria-hidden="true"></span><label for="sa-hours">{$mod->Lang('consent_duration')|escape}</label></dt><dd><input id="sa-hours" name="{$actionid}duration_hours" type="number" value="{$default_hours|escape}" min="1" max="{$max_hours|escape}" step="1" required form="sa-approval" aria-label="{$mod->Lang('consent_duration_label')|escape}"> {$mod->Lang('consent_hours',$max_hours)|escape}</dd></div>
       </dl>

@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $
         hash_equals(hash('sha256',json_encode($pending)),(string)($params['request_digest'] ?? ''))) {
         if (isset($params['cancel_oauth'])) {
             SiteAgentOAuth::cookie(null);
-            $callback = $pending['redirect_uri'].'?'.http_build_query(['iss'=>SiteAgentOAuth::root().'/siteagent','error'=>'access_denied','state'=>$pending['state'] ?? '']);
+            $callback = SiteAgentOAuth::callback($pending, ['error'=>'access_denied']);
             $message = $this->Lang('connection_canceled');
         } elseif ($duration === null) {
             $this->SetError($this->Lang('err_hours',SiteAgentOAuth::MAX_HOURS));
@@ -128,8 +128,11 @@ if ($manage) {
 $tpl->assign(['oauth_redirect'=>$pending['redirect_uri'] ?? '', 'oauth_digest'=>hash('sha256',json_encode($pending))]);
 if ($pending) {
     $assets = __DIR__.'/assets/';
+    $destination = parse_url($pending['redirect_uri']);
+    $origin = $destination['scheme'].'://'.$destination['host'].(isset($destination['port']) ? ':'.$destination['port'] : '');
     $tpl->assign([
         'site_host'=>parse_url(SiteAgentOAuth::root(),PHP_URL_HOST),
+        'client_origin'=>$origin,
         'consent_css'=>file_get_contents($assets.'consent.css'),
         'cmsms_logo'=>'data:image/png;base64,'.base64_encode(file_get_contents($assets.'cmsms-palm.png')),
         'siteagent_logo'=>'data:image/png;base64,'.base64_encode(file_get_contents($assets.'siteagent.png')),

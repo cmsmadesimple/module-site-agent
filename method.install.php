@@ -3,6 +3,7 @@
 # See LICENSE for full license information.
 #--------------------------------------------------
 if (!defined('CMS_VERSION')) exit;
+SiteAgentOAuthClients::install();
 $this->CreatePermission(SiteAgent::CONNECT);
 $this->CreatePermission(SiteAgent::MANAGE);
 

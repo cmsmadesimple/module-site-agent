@@ -44,6 +44,7 @@ $lang['select_none'] = 'Select none';
 $lang['save_selection'] = 'Save command selection';
 
 $lang['consent_title'] = 'Connect SiteAgent?';
+$lang['consent_client_destination'] = 'Continue to';
 $lang['consent_intro'] = 'Allow your local client to manage <strong>%s</strong> with your CMS Made Simple account.';
 $lang['consent_command_access'] = 'Command access';
 $lang['consent_command_access_text'] = 'Your client can run the commands enabled for this site that your CMSMS account has permission to use.';

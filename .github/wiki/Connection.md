@@ -9,6 +9,16 @@
 
 Check one title and ID against the CMSMS page list. If the tool is missing, see [[Troubleshooting]].
 
+### Use a client with dynamic registration
+
+SiteAgent supports OAuth dynamic client registration (DCR) for public clients using authorization code and PKCE. The client discovers the endpoints from the MCP server URL. SiteAgent checks the registered callback at sign-in and shows its destination on the CMSMS approval page. Use a short access period for the first connection.
+
+### Claude on the web
+
+Use a SiteAgent build with dynamic registration support. In Claude, open **Connectors → Add → Add custom connector** and paste the URL from SiteAgent. Choose **OAuth** and **Automatic registration (DCR)** if prompted, then click **Connect** and approve access in CMSMS. In a Claude chat, open **+ → Connectors** and enable SiteAgent. For a Team or Enterprise workspace, an authorized workspace administrator adds the connector first. [Claude's connector setup guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+
+Test with the read-only page list above. The server needs a public HTTPS address that Claude can reach.
+
 ### Local development sites
 
 The MCP client must be able to reach the server and trust its HTTPS certificate. A hosted assistant usually cannot reach a computer's private `.local` address. For a local-only test, use a client running on a machine that can reach the site. Manually filling in OAuth details won't make an unreachable server accessible.

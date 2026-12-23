@@ -21,19 +21,29 @@ if (in_array($endpoint, ['/siteagent/resource','/.well-known/oauth-protected-res
         'authorization_response_iss_parameter_supported'=>true,
         'token_endpoint_auth_methods_supported'=>['none']];
 } elseif ($endpoint === '/siteagent/register' && $method === 'POST') {
-    $client = json_decode(file_get_contents('php://input',false,null,0,8193),true);
-    $redirects = $client['redirect_uris'] ?? null;
-    $id = is_array($redirects) && count($redirects) === 1 ? SiteAgentOAuth::registeredClient($redirects[0] ?? null) : null;
-    if (!$id || ($client['token_endpoint_auth_method'] ?? 'none') !== 'none') {
+    $raw = file_get_contents('php://input',false,null,0,8193);
+    if ($raw === false || strlen($raw) > 8192) {
         http_response_code(400);
         $out = ['error'=>'invalid_client_metadata'];
     } else {
-        http_response_code(201);
-        $out = ['client_id'=>$id,'redirect_uris'=>$redirects,'token_endpoint_auth_method'=>'none',
-            'grant_types'=>['authorization_code'],'response_types'=>['code']];
+        try {
+            $out = SiteAgentOAuthClients::register(json_decode($raw));
+            http_response_code(isset($out['error']) ? 400 : 201);
+        } catch (Throwable $e) {
+            audit('','SiteAgent','OAuth client registration failed: '.get_class($e));
+            http_response_code(503);
+            $out = ['error'=>'temporarily_unavailable'];
+        }
     }
 } elseif ($endpoint === '/siteagent/authorize' && $method === 'GET') {
-    $request = SiteAgentOAuth::request($_GET);
+    try {
+        $request = SiteAgentOAuth::request($_GET);
+    } catch (Throwable $e) {
+        audit('','SiteAgent','OAuth authorization failed: '.get_class($e));
+        http_response_code(503);
+        echo json_encode(['error'=>'temporarily_unavailable']);
+        exit;
+    }
     if ($request) {
         SiteAgentOAuth::cookie($request);
         $admin = rtrim(cmsms()->GetConfig()['admin_url'],'/');

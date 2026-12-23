@@ -3,6 +3,7 @@
 # See LICENSE for full license information.
 #--------------------------------------------------
 if (!defined('CMS_VERSION')) exit;
+SiteAgentOAuthClients::uninstall();
 $this->RemovePermission(SiteAgent::CONNECT);
 $this->RemovePermission(SiteAgent::MANAGE);
 $this->RemovePreference();

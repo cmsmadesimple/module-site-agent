@@ -212,6 +212,13 @@ if ($argv[1]==='selection-backup' && $user) {
     $db->Execute('UPDATE '.$p.'user_groups SET group_id=? WHERE group_id=? AND user_id=?',[$remaining->id,$gid,$user->id]);
 } elseif ($argv[1]==='remove-access' && $user) {
     $db->Execute('DELETE FROM '.$p.'user_groups WHERE user_id=?',[$user->id]);
+} elseif ($argv[1]==='oauth-clients-cleanup' && $user) {
+    $ids=json_decode(stream_get_contents(STDIN),true);
+    if (!is_array($ids) || count($ids)>4) exit(2);
+    foreach ($ids as $id) {
+        if (!is_string($id) || !preg_match('/^siteagent-client-[a-f0-9]{32}$/D',$id)) exit(2);
+        $db->Execute("DELETE FROM {$p}module_siteagent_oauth_clients WHERE client_id=?",[$id]);
+    }
 } elseif ($argv[1]==='cleanup' && $user) {
     $child=$db->GetOne('SELECT content_id FROM '.$p.'content WHERE owner_id=? AND content_alias=?',[$user->id,$name.'_child']);
     if ($child) $ops->LoadContentFromId($child)->Delete();

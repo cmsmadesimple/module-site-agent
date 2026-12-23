@@ -34,7 +34,7 @@ final class SiteAgentOAuth
         return 'siteagent-native-'.hash('sha256',self::root().'|'.$parts[1].'|'.$parts[3]);
     }
 
-    public static function registeredClient($redirect)
+    private static function preRegisteredClient($redirect)
     {
         if ($redirect === 'https://chatgpt.com/connector_platform_oauth_redirect') {
             return 'siteagent-chatgpt';
@@ -45,17 +45,20 @@ final class SiteAgentOAuth
     public static function request($args)
     {
         $redirect = $args['redirect_uri'] ?? '';
-        $registered = self::registeredClient($redirect);
-        $legacy = ($args['client_id'] ?? '') === self::CLIENT && is_string($redirect) &&
-            preg_match('~/callback(?:/spLV9c6nNwy7)?$~D',$redirect);
-        if (!$registered || (!$legacy && ($args['client_id'] ?? '') !== $registered) ||
-            ($args['response_type'] ?? '') !== 'code' ||
+        $clientId = $args['client_id'] ?? '';
+        if (($args['response_type'] ?? '') !== 'code' ||
             ($args['code_challenge_method'] ?? '') !== 'S256' ||
             ($args['resource'] ?? '') !== self::root().'/siteagent/mcp' ||
             !is_string($args['code_challenge'] ?? null) ||
             !preg_match('/^[A-Za-z0-9_-]{43}$/D', $args['code_challenge']) ||
             !is_string($args['state'] ?? '') || strlen($args['state'] ?? '') > 512 ||
             ($args['scope'] ?? '') !== '') return null;
+
+        $preRegistered = self::preRegisteredClient($redirect);
+        $legacy = $clientId === self::CLIENT && $preRegistered && preg_match('~/callback(?:/spLV9c6nNwy7)?$~D',$redirect);
+        if (!$legacy && (!$preRegistered || $clientId !== $preRegistered) && !SiteAgentOAuthClients::matches($clientId, $redirect)) {
+            return null;
+        }
         return array_intersect_key($args, array_flip(['client_id','response_type','resource','redirect_uri','code_challenge_method','code_challenge','state']));
     }
 
@@ -73,6 +76,14 @@ final class SiteAgentOAuth
         ]);
     }
 
+    public static function callback($request, array $response)
+    {
+        $redirect = $request['redirect_uri'];
+        return $redirect.(strpos($redirect,'?') === false ? '?' : '&').http_build_query(
+            ['iss'=>self::root().'/siteagent','state'=>$request['state']] + $response, '', '&', PHP_QUERY_RFC3986
+        );
+    }
+
     public static function approve($uid, $request, $duration)
     {
         $code = $uid.'.'.bin2hex(random_bytes(32));
@@ -81,7 +92,7 @@ final class SiteAgentOAuth
             'request'=>$request, 'version'=>2, 'duration'=>$duration,
         ]));
         self::cookie(null);
-        return $request['redirect_uri'].'?'.http_build_query(['iss'=>self::root().'/siteagent','code'=>$code,'state'=>$request['state'] ?? '']);
+        return self::callback($request, ['code'=>$code]);
     }
 
     public static function exchange($args)
