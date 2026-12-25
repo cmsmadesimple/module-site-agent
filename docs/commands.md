@@ -6,13 +6,13 @@ The optional News, LISE and MAMS packages contain experimental third-party patch
 
 [SiteAgent Wiki on GitHub](https://github.com/cmsmadesimple/module-site-agent/wiki)
 
-This list shows every native tool and every CMSCLI built-in command that SiteAgent can offer. Managers choose the site-wide list in **Site MCP commands**. Users can narrow it under **My commands**. Unsaved accounts inherit the site list. A saved empty list disables every tool for that account. Commands from other installed modules are discovered at runtime and are not listed here.
+This list shows every native tool and every CMSCLI built-in command that SiteAgent can offer. Administrators set the site-wide limit and customize each active group in **Group permissions**. Users receive the combined commands of their groups with Use SiteAgent, within that limit. Users can narrow their own list under **My commands**. Administrators start with the full site list and can also narrow it for themselves. Accounts without personal selections follow their groups. A saved empty list disables every tool for that account. Commands from other installed modules are discovered at runtime and are not listed here.
 
 Permission is the CMSMS permission that the connected user must hold to run a CMSCLI built-in. Native tools always use the connected user's permissions.
 
 ## Authenticated commands for module developers
 
-A discovered command may implement `public function setAuthenticatedUserId(int $uid): void`. SiteAgent verifies the bearer grant, checks `Use SiteAgent`, the site selection and the account’s personal selection, then parses the arguments. Immediately before calling `handle()`, it passes the verified CMSMS account ID to this setter.
+A discovered command may implement `public function setAuthenticatedUserId(int $uid): void`. SiteAgent verifies the bearer grant, checks `Use SiteAgent` and the site, group and personal selections, then parses the arguments. Immediately before calling `handle()`, it passes the verified CMSMS account ID to this setter.
 
 Keep the ID on the command instance for one invocation. Consume and clear it in `handle()` and check module permissions before reading or changing data. Throw a `DomainException` with a user-safe message to return an MCP tool error. Use the ID for attribution on creation and preserve the original author on edits.
 
@@ -57,7 +57,7 @@ Batch writes require InnoDB for LISE items, category relationships and field val
 
 ## Import commands
 
-These commands are experimental and are marked as such in the Site MCP commands list. Send import content directly in the tool call. Only the explicit template-file commands below work with a template file on the server. Content is limited to 2 MiB, and the MCP request body to 4 MiB. An administrator must tick the command, and the connected user must hold its permission. Successful tag saves record the target, user and a short content hash in the CMSMS admin log.
+These commands are experimental and are marked as such in the Group permissions list. Send import content directly in the tool call. Only the explicit template-file commands below work with a template file on the server. Content is limited to 2 MiB, and the MCP request body to 4 MiB. An administrator must tick the command, and the connected user must hold its permission. Successful tag saves record the target, user and a short content hash in the CMSMS admin log.
 
 | Command | Arguments | Notes |
 |---|---|---|
@@ -91,7 +91,7 @@ Available native tools are selected on a new install except for `pages_delete` a
 
 ### Public media
 
-Each tool requires an explicit selection under **Site MCP commands → Media**, **Use SiteAgent** and **Use FileManager Advanced**. Under **Media settings**, select allowed folders and extensions. The settings apply to reads and writes. The connected user cannot change these settings through MCP. Only use these folders for public files. A direct URL does not check MAMS membership.
+Each tool requires an explicit selection under **Group permissions → Media**, **Use SiteAgent** and **Use FileManager Advanced**. Under **Media settings**, select allowed folders and extensions. The settings apply to reads and writes. The connected user cannot change these settings through MCP. Only use these folders for public files. A direct URL does not check MAMS membership.
 
 | `area` | Location | Supported extensions |
 |---|---|---|
@@ -118,7 +118,7 @@ Start each name with a letter or digit and use letters, digits, underscores or h
 
 For a move or deletion, check references and confirm the exact change with the user. Pass the current `sha256` from `media_info` as `expected`.
 
-The configured byte limit and CMS `max_upload_size` both apply to input and stored output, up to 2 MiB. The legacy uploader also retains its 45 KiB input limit. Image operations allow eight million pixels and at most 16,384 pixels per side. If the administrator sets an automatic resize limit, clients can request a smaller size. The checksum describes the stored file. Reads, moves and deletions have the 2 MiB ceiling. Moves and deletions also require their respective switches in Media settings.
+Enter a maximum upload size in **Media settings** using KB or MB. For example, 1.5 MB equals 1536 KB. After saving, check the current limit shown beside the field. The lower of this setting and CMS `max_upload_size` applies to input and stored output, up to 2 MB (2 MiB). The API continues to use bytes for transfer offsets and sizes. The legacy uploader also retains its 45 KiB input limit. Image operations allow eight million pixels and at most 16,384 pixels per side. If the administrator sets an automatic resize limit, clients can request a smaller size. The checksum describes the stored file. Reads, moves and deletions have the 2 MiB ceiling. Moves and deletions also require their respective switches in Media settings.
 
 **File requirements**
 

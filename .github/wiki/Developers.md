@@ -84,7 +84,7 @@ This example deliberately requires an authenticated identity. A direct CMSCLI ca
 ## 3. Enable and try it
 
 1. Install or upgrade Workshop on the test site and make sure it is active.
-2. Give the test account **Use SiteAgent** and **View Workshop**. An administrator with **Manage SiteAgent Commands** can open **Site Admin → Site Agent → MCP commands**, select `workshop-info` under Workshop and save.
+2. Give the test account **Use SiteAgent** and **View Workshop**. Have an administrator enable `workshop-info` under Workshop in the site and group lists. If the account uses a personal list, select it in **My commands** too. See [[Security]] for the steps for your version.
 3. Follow [[Connection]] and refresh the client's tool list. Ask the assistant the following.
 
 > Use workshop-info to show the installed Workshop version. Make no changes.

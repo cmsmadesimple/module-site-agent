@@ -13,8 +13,8 @@ SiteAgent connects your CMSMS account to an assistant that supports the Model Co
 ## Try it with a page list
 
 1. **Install SiteAgent.** In the CMSMS Module Manager, upload the SiteAgent release XML and finish installation.
-2. **Give your group access.** In **Group Permissions**, grant **Use SiteAgent** to the group whose members will connect. Grant **Manage SiteAgent Commands** to the group responsible for choosing tools for the site.
-3. **Choose a first tool.** Have a manager enable `pages_list` under **Site Admin → Site Agent → Site MCP commands**. Then open **My commands**, select only `pages_list`, and save. Your assistant can now list pages without changing anyone else’s selection.
+2. **Give your group access.** In **Group Permissions**, grant **Use SiteAgent** to the group whose members will connect. Members of the CMSMS Administrators group manage group access and media settings.
+3. **Choose a first tool.** Have an administrator enable `pages_list` under **Site Admin → Site Agent → Group permissions**. Then open **My commands**, click **Select none**, tick `pages_list` and choose **Save my commands**. Your assistant can now list pages without changing anyone else’s selection.
 4. **Connect your assistant.** Copy the HTTPS address from the **Connection** tab. In your assistant, add a custom MCP server named **SiteAgent**, paste the address, and choose **OAuth**. The assistant must be able to reach that address.
 5. **Approve and try it.** Follow the sign-in link, sign in with your CMSMS account, choose how long to allow access, and approve. Return to your assistant and ask:
 
@@ -26,7 +26,7 @@ You should see page titles from your own site. If the tool is missing, check tha
 
 ## Try these requests in ChatGPT
 
-Ask in your own words. The command names below are the tools to enable in **Site Admin → Site Agent → Site MCP commands**.
+Ask in your own words. The command names below are the tools to enable in **Site Admin → Site Agent → Group permissions**.
 
 **Get a second pair of eyes on a page** (`pages_list`, `pages_read`)
 
@@ -62,11 +62,11 @@ Use these as task instructions in a client or scheduler that can call your SiteA
 - `pages_delete` permanently deletes an editable standard page with no children. It requires the current revision, excludes the default page, and is switched off on a new install.
 - `settings_get` reads the site name. `settings_update` changes it.
 - With the optional News, LISE and MAMS patches, SiteAgent checks module permissions when listing and running commands. A specific record or action may need additional rights. Other modules can adopt the same [permission checks](docs/commands.md#authenticated-commands-for-module-developers).
-- `module_commands` shows the command inventory for this connection. Pass a module name such as `LISEArticles` in `module` to see its version and the exact MCP arguments for its enabled commands. Installed, active modules can contribute extra commands. You’ll find these under the module’s name in **Site MCP commands**, where you can choose which ones to enable.
+- `module_commands` shows the command inventory for this connection. Pass a module name such as `LISEArticles` in `module` to see its version and the exact MCP arguments for its enabled commands. Installed, active modules can contribute extra commands. You’ll find these under the module’s name in **Group permissions**, where you can choose which ones to enable.
 
 ### Import a batch of LISE articles
 
-Enable the import, export and rollback commands for the specific LISE instance under **Site MCP commands**. For example, the import tool for LISEArticles is `lisearticles_lise-items-import`.
+Enable the import, export and rollback commands for the specific LISE instance under **Group permissions**. For example, the import tool for LISEArticles is `lisearticles_lise-items-import`.
 
 > Preview these articles in LISEArticles as drafts. Preserve the original dates, category aliases and image references. Show me any duplicate aliases or URLs and wait for my approval before creating anything.
 
@@ -76,7 +76,7 @@ For a migration, upload the public images with `media_upload` and give LISE an i
 
 ### Public media
 
-Enable individual tools under **Site MCP commands → Media** for users with **Use FileManager Advanced**. They start switched off. In **Media settings**, choose folders, extensions, maximum upload size, automatic image resizing and whether moves and deletions are allowed.
+Enable individual tools under **Group permissions → Media** for users with **Use FileManager Advanced**. They start switched off. In **Media settings**, choose folders, extensions, automatic image resizing and whether moves and deletions are allowed. Enter a size such as **512 KB** or **1.5 MB** and click **Save media settings**. The effective upload limit is the lower of your setting and the CMSMS limit, up to 2 MB. Saved limits carry over automatically.
 
 JPEG, PNG and WebP are the initial formats. You can also enable static GIF, AVIF, PDF, DOCX, XLSX, PPTX, CSV, JSON, XML and TXT. Use these folders only for public files.
 
@@ -105,11 +105,24 @@ To edit a Design Manager template or global content block, read it with `templat
 
 ## Managing access
 
-**Site MCP commands** sets the site-wide limit. Only accounts with **Manage SiteAgent Commands** can change it. Upgrading keeps the existing selection.
+| Tab | Who can use it | Purpose |
+| --- | --- | --- |
+| **Connection** | Users with **Use SiteAgent** | Copy the server URL, check connection status or disconnect. |
+| **My commands** | Users with **Use SiteAgent**, including administrators | Choose what your own assistant can do. |
+| **Group permissions** | CMSMS Administrators | Set the site-wide limit and customize each group's list. |
+| **Media settings** | CMSMS Administrators | Control public folders, extensions, upload limits and file operations. |
 
-**My commands** lets anyone with **Use SiteAgent** narrow access for their own account, including administrators. Initially you follow site settings. Once you save a personal list, newly enabled tools stay off until you select them. Save an empty list to turn everything off for yourself. Choose **Follow site settings** to inherit again. Your choice survives disconnects and reconnects.
+**Upgrading from 0.6.2**  Your existing shared selection becomes the site-wide limit. Granting **Manage SiteAgent Commands** alone to another group no longer gives access to the administration tabs. In 0.6.2 itself, saving on **MCP commands** affects the whole site.
 
-SiteAgent checks both lists on every request. CMSMS permissions, module checks and record restrictions still apply. Refresh your client’s tool list if it looks stale. For LISE, select the specific instance tools you need. Leave the generic LISE commands off if you want to limit your assistant to one instance.
+1. In **Group permissions**, load **Site-wide limit** and select the maximum set of commands for the site. Disabling a command here blocks it for everyone.
+2. Select an active CMSMS group with **Use SiteAgent** and click **Load permissions**. Save the commands it should grant. An empty selection grants none. **Follow site-wide limit** restores inheritance.
+3. Check all of the account’s groups. Their permissions add together. If any eligible group still follows the site-wide limit, the account receives the entire site list before personal and CMSMS checks. Administrators always start with the site list.
+
+For example, give Editors `pages_read` and `pages_edit`, and Marketing only `pages_read`. Someone in both groups can still choose only `pages_read` for their own assistant.
+
+**My commands** lets anyone with **Use SiteAgent** narrow access for their own account, including administrators. Initially you follow your groups. Once you save a personal list, newly enabled tools stay off until you select them. Save an empty list to turn everything off for yourself. Choose **Follow group permissions** to inherit again. Your choice survives disconnects and reconnects.
+
+SiteAgent checks the site, group and personal lists on every request. CMSMS permissions, module checks and record restrictions still apply. Refresh your client’s tool list if it looks stale. For LISE, select the specific instance tools you need. Leave the generic LISE commands off if you want to limit your assistant to one instance.
 
 **Editing tip**  `body_text` and `content_blocks` replace the supplied blocks with escaped text. Existing markup in those blocks is lost. For HTML edits, use an account with **Manage All Content** and preserve existing embeds.
 

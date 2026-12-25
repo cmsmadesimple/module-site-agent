@@ -7,7 +7,7 @@
 
 > Use Museum staging to list the pages I can access. Show the IDs and titles of the first five. Don't edit anything.
 
-Check one title and ID against the CMSMS page list. If the tool is missing, see [[Troubleshooting]].
+Check one title and ID against the CMSMS page list. Your saved command choices follow your CMSMS account when you reconnect. If the tool is missing, check [[Security]] and [[Troubleshooting]] first.
 
 ### Use a client with dynamic registration
 

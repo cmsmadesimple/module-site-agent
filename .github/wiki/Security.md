@@ -1,10 +1,37 @@
-## Three checks before connecting
+## Choose what an assistant can do
 
-1. **Who can connect?** Grant **Use SiteAgent** only to the necessary CMSMS accounts. Use a separate, low-privilege account for scheduled reviews.
-2. **Which commands are available?** **Manage SiteAgent Commands** controls the site-wide selection. Review every checked tool after installation or upgrades. Start with `pages_list` only.
-3. **What does each command enforce?** Native tools and compatible modules use the connected account's permissions. A third-party command can have fewer checks. Review the implementation before enabling it for everyone who can connect.
+In CMSMS **Group Permissions**, grant **Use SiteAgent** to an active group. This lets members connect. Each tool still checks the permissions of the connected CMSMS account. Modules may also restrict individual records or actions.
 
-For example, a [[News]] writer can prepare drafts without publishing. Editing page HTML requires **Manage All Content**. [[Media]] requires **Use FileManager Advanced** plus the configured area and extensions. Treat older LISE and MAMS commands with particular care.
+**On 0.6.2**, accounts with **Manage SiteAgent Commands** edit one shared list under **Site Admin → Site Agent → MCP commands**. Saving there affects every connection. The following instructions apply when you see **My commands**.
+
+## Find the right tab
+
+| Tab | Who can use it | What changes |
+| --- | --- | --- |
+| **Connection** | Everyone with **Use SiteAgent** | Copy the server address, check the grant or disconnect your assistant. |
+| **My commands** | Everyone with **Use SiteAgent**, including administrators | Choose a smaller list for your own account. |
+| **Group permissions** | CMSMS Administrators | Set the site-wide maximum and choose which tools each group grants. |
+| **Media settings** | CMSMS Administrators | Choose public folders, extensions, upload limits, resizing, moves and deletion. |
+
+### Give yourself a read-only assistant
+
+Open **My commands**, click **Select none**, tick `pages_list` and `pages_read`, then click **Save my commands**. Try asking your assistant to list the pages you can edit. Someone else can still use `pages_edit` if they have access.
+
+- Your selection belongs to your CMSMS account and survives sign-out, disconnect and reconnect.
+- Saving with no boxes checked disables all tools for you. Newly available tools stay off until you select them.
+- **Follow group permissions** removes your personal restriction. Newly allowed tools become available automatically.
+
+### Configure a group
+
+1. Open **Site Admin → Site Agent → Group permissions**. Load **Site-wide limit**. Review the existing selection, tick the tools the site needs and click **Save site commands**. Disabling a tool here blocks it for everyone, including administrators.
+2. Select a group under **Edit permissions for** and click **Load permissions**. Check the group name above the checkboxes. Choose its commands and click **Save group commands**.
+3. Repeat for other groups. An empty group selection grants no tools through that group. **Follow site-wide limit** restores inheritance.
+
+**Group permissions add together.** Only active CMSMS groups with **Use SiteAgent** participate. A group without a custom list grants the full site list. Check every eligible membership when restricting an account. Administrators start with the site list and can narrow their own assistant in **My commands**.
+
+For example, Marketing grants `pages_read`. Editors grants `pages_read` and `pages_edit`. A member of both can use both tools on pages they can edit. If they save only `pages_read` under **My commands**, their assistant loses editing access. Another editor's selection stays unchanged.
+
+SiteAgent applies these limits to `tools/list`, `module_commands` and direct calls on existing connections. Refresh your client if it displays an old list. Native CMSMS permissions still apply. For example, a [[News]] writer can prepare drafts without publishing. Editing page HTML requires **Manage All Content**. [[Media]] requires **Use FileManager Advanced**. Review the permissions enforced by third-party modules before enabling their commands.
 
 ### Decide what may run unattended
 

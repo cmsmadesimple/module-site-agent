@@ -3,12 +3,14 @@
 <p>For setup instructions, examples and troubleshooting, visit the <a href="https://github.com/cmsmadesimple/module-site-agent/wiki">SiteAgent Wiki on GitHub</a>.</p>
 
 <h3>Access and group permissions</h3>
-<p>In CMSMS Group Permissions, grant <strong>Use SiteAgent</strong> to groups allowed to connect. Grant <strong>Manage SiteAgent Commands</strong> to groups responsible for the site-wide command selection. Assign both permissions when a group needs both roles. Review group assignments after upgrading from 0.1.0.</p>
+<p>In CMSMS Group Permissions, grant <strong>Use SiteAgent</strong> to groups allowed to connect. Members of the CMSMS Administrators group manage the group and media settings. Granting Manage SiteAgent Commands alone to another group no longer exposes these tabs.</p>
 
 <h3>Choose commands</h3>
-<p><strong>Site MCP commands</strong> sets the maximum access for everyone. Only users with <strong>Manage SiteAgent Commands</strong> can save this tab. The existing site selection is preserved on upgrade.</p>
+<p>Administrators can open <strong>Group permissions</strong> and load <strong>Site-wide limit</strong> to set the maximum access for everyone. Upgrading keeps the existing site selection.</p>
+<p>Select an active CMSMS group with Use SiteAgent, choose <strong>Load permissions</strong> and save the commands it should grant. Saving an empty list grants none through that group. Choose <strong>Follow site-wide limit</strong> to restore inheritance.</p>
+<p>Commands from eligible groups add together. If any of your groups follows the site limit, you receive the full site list before CMSMS and personal checks. Administrators also start with the full site list. For example, an editor in both Marketing and Editors can use commands granted by either group.</p>
 <p><strong>My commands</strong> lets each account with <strong>Use SiteAgent</strong> choose fewer tools, including administrators. For a read-only start, choose only <code>pages_list</code> and save. Your choice survives reconnects and leaves other accounts unchanged.</p>
-<p>Until you save, you follow the site settings. After saving, newly enabled tools stay off for you until selected. Save an empty list to disable every tool for your account. Choose <strong>Follow site settings</strong> to inherit again. SiteAgent checks both lists and current account permissions on each request. Refresh your client’s tool list if it looks stale.</p>
+<p>Until you save, you follow your groups. After saving, newly enabled tools stay off for you until selected. Save an empty list to disable every tool for your account. Choose <strong>Follow group permissions</strong> to inherit again. SiteAgent checks the site, group and personal lists and current account permissions on each request. Refresh your client’s tool list if it looks stale.</p>
 
 <p>On a fresh install, SiteAgent selects the native tools available to the installing account except <code>pages_delete</code> and media tools. It also selects six built-in commands when available: <code>about</code>, <code>site-info</code>, <code>module-list</code>, <code>template-list</code>, <code>stylesheet-list</code> and <code>design-list</code>. Review this selection before connecting a client. Saving an empty selection disables all tools.</p>
 <p>SiteAgent includes its built-in commands. Installing CMSCLI is optional. Commands contributed by other modules appear under the module name. Modules can check their own permissions and record restrictions. For access to a single LISE instance, select its tools and leave the generic LISE commands off.</p>
@@ -66,7 +68,7 @@ url = "https://your-site.example/siteagent/mcp"
 <p>A local site that uses a self-signed or mkcert certificate must be trusted by the client's runtime. If a client cannot connect, install the certificate root in the system trust store, or point the client at the root file, for example with <code>SSL_CERT_FILE</code>. Connection problems show up in the client's MCP log.</p>
 
 <h3>Try these requests in ChatGPT</h3>
-<p>Ask in your own words. The command names below are the tools to enable in <strong>Site Admin → Site Agent → Site MCP commands</strong>.</p>
+<p>Ask in your own words. The command names below are the tools to enable in <strong>Site Admin → Site Agent → Group permissions</strong>.</p>
 <p><strong>Get a second pair of eyes on a page</strong> (<code>pages_list</code>, <code>pages_read</code>)</p>
 <blockquote><p>Find our About page and read the introduction. What would a first-time visitor learn about us? Suggest a clearer opening paragraph here in chat so I can compare the two.</p></blockquote>
 <p><strong>Prepare a draft for review</strong> (<code>pages_create</code>)</p>
@@ -89,9 +91,10 @@ url = "https://your-site.example/siteagent/mcp"
 <li><strong>403:</strong> check that the account has Use SiteAgent. For a browser request, also check that the request origin matches the site.</li>
 <li><strong><code>invalid_client_metadata</code>:</strong> the client registered a callback address SiteAgent does not accept. See the OAuth requirements above.</li>
 <li><strong><code>invalid_request</code>:</strong> the client sent a scope or the wrong resource.</li>
-<li><strong>A missing tool:</strong> check the selected commands, that the provider module is installed and active, and, for built-in tools, the connected user's CMSMS permissions.</li>
+<li><strong>A missing tool:</strong> check My commands. If the tool is absent from the choices, ask an administrator to check the site limit, your group lists, CMSMS permissions and the provider module. Refresh the client after any changes.</li>
+<li><strong>A missing group:</strong> in CMSMS Group Permissions, grant Use SiteAgent to an active group. The Administrators group always starts with the site list.</li>
 <li><strong>A command from another module is not listed:</strong> it may use cmscli features the PHP port does not provide.</li>
-<li><strong>The selection no longer matches the installed commands:</strong> open the Site MCP commands tab and save it again.</li>
+<li><strong>The selection no longer matches the installed commands:</strong> open the Group permissions tab and save it again.</li>
 </ul>
 
 <h3>License</h3>
@@ -106,7 +109,7 @@ url = "https://your-site.example/siteagent/mcp"
 
 <h3>Preview and import LISE articles</h3>
 <p>Use <code>media_upload</code> for public images and send new items directly in <code>items-json</code>. No server file or SSH login is required. Edit existing articles separately. Rolling back an import leaves those edits and uploaded files in place.</p>
-<p>In <strong>Site MCP commands</strong>, select the import and export tools for your LISE instance. Enable rollback separately if needed. The connected user needs permission to modify items in that instance.</p>
+<p>In <strong>Group permissions</strong>, select the import and export tools for your LISE instance. Enable rollback separately if needed. The connected user needs permission to modify items in that instance.</p>
 <p>Try asking: &ldquo;Preview these articles as drafts. Check the categories, original dates, images and URLs, show me conflicts, and wait for approval.&rdquo;</p>
 <ol>
 <li>Submit up to 25 new items as inline JSON (64 KiB maximum). Preview creates no articles. Existing aliases and URL conflicts are rejected.</li>
@@ -114,18 +117,19 @@ url = "https://your-site.example/siteagent/mcp"
 <li>Verify the saved IDs and retain the rollback ID. With removal permission, the same user can undo an unchanged batch within 24 hours, for up to ten recent imports. Uploaded files remain in the media library.</li>
 </ol>
 <h3>Public media library</h3>
-<p>Open <strong>Media settings</strong> to select public folders and file extensions, limit the upload size, set an automatic image resize limit, and control moves and deletions. Direct URLs are public. Keep members-only files outside these folders.</p>
+<p>Open <strong>Media settings</strong> to select public folders and file extensions, set the upload limit in KB or MB, set an automatic image resize limit, and control moves and deletions. Direct URLs are public. Keep members-only files outside these folders.</p>
 <ul>
 <li><strong>images</strong> supports JPEG, PNG and WebP by default. You can also enable static GIF and AVIF.</li>
 <li><strong>documents</strong> supports PDF, DOCX, XLSX, PPTX and TXT.</li>
 <li><strong>imports</strong> supports CSV, JSON, XML and TXT. Uploading a file does not run an import.</li>
 </ul>
 <p>For a public PDF, enable documents, PDF and media_upload. Try asking: &ldquo;Upload my guide as guide.pdf in the documents folder and give me its public URL.&rdquo; PDF checks require pdfinfo and prlimit. Office checks need ZIP and XMLReader. Files with unsupported or active content may be rejected.</p>
-<p>Choose individual tools under <strong>Site MCP commands &gt; Media</strong>. They start disabled and require <strong>Use FileManager Advanced</strong>. Set the area to documents or imports for those folders. If omitted, the area is images.</p>
+<p>Choose individual tools under <strong>Group permissions &gt; Media</strong>. They start disabled and require <strong>Use FileManager Advanced</strong>. Set the area to documents or imports for those folders. If omitted, the area is images.</p>
 <p>Try asking: “Upload this WebP as blog/header.webp, resize it to fit within 1200 pixels and show me its URL. Leave my pages unchanged.”</p>
 <ul>
+<li>Enter a size such as <strong>512 KB</strong> or <strong>1.5 MB</strong> and click <strong>Save media settings</strong>. One MB equals 1024 KB. Check the current limit alongside the field. Existing limits are preserved during upgrades.</li>
 <li>Use <code>media_list</code>, <code>media_info</code> and <code>media_download</code> to browse folders, check dimensions and checksums, and retrieve images.</li>
-<li>Use <code>media_mkdir</code> to create a folder and <code>media_upload</code> to publish approved files. Uploads follow the lower of the CMS and Media settings limits up to 2 MiB. Images are limited to eight million pixels. Larger requests can be split into 45 KiB chunks within that limit. Existing files are never overwritten.</li>
+<li>Use <code>media_mkdir</code> to create a folder and <code>media_upload</code> to publish approved files. Uploads follow the lower of the CMS and Media settings limits up to 2 MB. Images are limited to eight million pixels. Larger requests can be split into 45 KiB chunks within that limit. Existing files are never overwritten.</li>
 <li>Enable <code>media_move</code> and <code>media_delete</code> only when needed. Both require confirmation and the current checksum. Check links first. References are not updated and deletion is permanent.</li>
 </ul>
 <p>Enable media_upload_image in the SiteAgent command selection to upload a PNG or JPEG up to 45 KiB and four million pixels. The caller needs Use FileManager Advanced. Supply a filename and base64 image data. The tool returns the CMS images URL for use in page HTML and rejects existing filenames.</p>

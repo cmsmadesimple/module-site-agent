@@ -5,7 +5,7 @@ Use the read-only [[Workshop example|Developers]] on a development site. Keep re
 ## Prepare two accounts
 
 - Give both accounts **Use SiteAgent**. Give only the first account **View Workshop**. Check inherited group permissions and avoid administrator accounts for this test.
-- Have an administrator enable `workshop-info` in **Site Admin → Site Agent → MCP commands**. This selection applies to the whole site.
+- Have an administrator enable `workshop-info` for both accounts under [[the applicable command settings|Security]]. If either uses a personal list, include the tool there. Enable `module_commands` too if testing the inventory.
 - Connect the first account using [[Connection]]. Use the client's authenticated MCP session so the example does not need a pasted access token.
 
 ## Check the generated schema
@@ -41,6 +41,16 @@ For a successful call, parse `result.content[0].text` as JSON. Its `value` conta
 
 If your client rejects malformed arguments before sending them, distinguish client validation from a server response. For a tool error returned by SiteAgent, check `result.isError` and the message in `result.content[0].text`. HTTP 200 alone does not establish success.
 
+## Test the four-tab layout
+
+Use a development site. For these checks, give both test accounts **View Workshop** and confirm the tool works for each one first.
+
+1. Uncheck `workshop-info` in the first user's **My commands** and save. Check that the second account still has access.
+2. On the first connection, confirm the tool is absent from `tools/list` and the Workshop inventory in `module_commands`. A direct call should return `TOOL_UNAVAILABLE`. Reconnect and verify that the choice persists.
+3. Save an empty personal list and confirm that no tools remain. Choose **Follow group permissions** and verify access returns.
+4. Disable the command in the first user's group and repeat the direct call. Check every group granting **Use SiteAgent**, since another membership can grant the same tool.
+5. Turn the tool off at the site level. Verify both existing connections lose access. Restore the original lists after testing.
+
 ## Before releasing a write command
 
 Test with disposable data and check stored values independently. Cover a denied write, a successful write, a repeated request, a stale revision and an attempt to edit another user's record. For batch changes, test an invalid row and verify whether any earlier rows were saved. Clean up the fixtures and restore the original command selection.
@@ -49,4 +59,4 @@ If you also support CMSCLI, test that path separately. Local CLI execution canno
 
 ## If the tool is missing
 
-Check the installed module version, active status, capability, namespace and command filename. Verify that the command name is unique and the constructor can run during discovery. Check the CMSMS admin log, then save the command selection and refresh the client. See [[Arguments and permissions|Command-arguments]] and [[Troubleshooting]].
+Check the installed module version, active status, capability, namespace and command filename. Verify that the command name is unique and the constructor can run during discovery. Check the CMSMS admin log and the command selections for the account, then refresh the client. See [[Arguments and permissions|Command-arguments]] and [[Troubleshooting]].

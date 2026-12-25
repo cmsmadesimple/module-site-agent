@@ -1,7 +1,8 @@
 <h4>Unreleased</h4>
 <ul>
-    <li>Choose tools for your own account in <strong>My commands</strong> without changing anyone else’s selection (<a href="https://github.com/cmsmadesimple/module-site-agent/issues/1">#1</a>). Save an empty list to disable all tools for yourself, or choose <strong>Follow site settings</strong> to inherit again.</li>
-    <li>Existing site settings stay in place. Only users with Manage SiteAgent Commands can change <strong>Site MCP commands</strong>. Personal choices can only narrow access. The same rules apply to tool lists, module command inventories and direct calls, including separate LISE instances.</li>
+    <li>Media settings now let you enter the upload limit in KB or MB. Existing limits are preserved.</li>
+    <li>Choose tools for your own account in <strong>My commands</strong> without changing anyone else’s selection (<a href="https://github.com/cmsmadesimple/module-site-agent/issues/1">#1</a>). Save an empty list to disable all tools for yourself, or choose <strong>Follow group permissions</strong> to inherit again.</li>
+    <li>Existing site settings stay in place. Administrators can restrict each active group in <strong>Group permissions</strong>. The group and media tabs now require CMSMS Administrators membership. Personal choices can only narrow access. The same rules apply to tool lists, module command inventories and direct calls, including separate LISE instances.</li>
     <li>Editors with Add Pages can use <code>pages_create</code> when the alias field is restricted (<a href="https://github.com/cmsmadesimple/module-site-agent/issues/6">#6</a>). SiteAgent lets CMSMS generate the alias when enabled and still checks the parent page. Page argument errors now identify missing and unknown fields.</li>
 </ul>
 <h4>Version 0.6.2</h4>
