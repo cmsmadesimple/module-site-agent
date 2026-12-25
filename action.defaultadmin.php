@@ -110,6 +110,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $
     if ($manage && !$pending && isset($params['choose_group'])) {
         $this->RedirectToAdminTab('commands',['policy_group'=>$gid]);
     }
+    if ($manage && !$pending && (isset($params['test_dump']) || isset($params['save_dump']))) {
+        $choice=$params['dump_client'] ?? null;
+        $current=$this->GetPreference(SiteAgentDatabaseBackup::PREF,'auto');
+        if (isset($params['test_dump'])) {
+            $result=SiteAgentDatabaseBackup::testClient($choice);
+            if ($result==='ok') $this->SetMessage($this->Lang('dump_test_ok'));
+            else $this->SetError($this->Lang('dump_test_'.$result));
+        } elseif (($params['dump_revision'] ?? '')!==hash('sha256',$current) ||
+            ($choice!=='auto' && !in_array($choice,SiteAgentDatabaseBackup::clients(),true))) {
+            $this->SetError($this->Lang('dump_invalid'));
+        } else {
+            $this->SetPreference(SiteAgentDatabaseBackup::PREF,$choice);
+            $this->SetMessage($this->Lang('dump_saved'));
+            audit(0,'SiteAgent','Database dump client updated by CMSMS user '.$uid);
+        }
+        $this->RedirectToAdminTab('database');
+    }
     if ($manage && !$pending && isset($params['save_log'])) {
         if (SiteAgentActivity::save($this,$params)) {
             $this->SetMessage($this->Lang('log_saved'));
@@ -241,6 +258,10 @@ if (!$pending) {
         'log_sizes'=>SiteAgentActivity::SIZES]);
 }
 if ($manage) {
+    $clients=SiteAgentDatabaseBackup::clients();
+    $choice=$this->GetPreference(SiteAgentDatabaseBackup::PREF,'auto');
+    $tpl->assign(['dump_clients'=>$clients,'dump_choice'=>$choice,
+        'dump_revision'=>hash('sha256',$choice),'dump_auto'=>$clients[0] ?? '']);
     $areas=SiteAgentMediaSettings::AREAS;
     $media=SiteAgentMediaSettings::get();
     $limit=SiteAgentMediaSettings::displaySize(SiteAgentMediaSettings::limit());

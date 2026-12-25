@@ -142,7 +142,7 @@ Commands marked Default are ticked when the module is installed, provided they a
 | `cmsms-latestversion` | Get the latest released CMSMS version number | Modify Site Preferences | No |
 | `config-get` | Get a config variable | Modify Site Preferences | No |
 | `config-set` | Set a CMSMS configuration variable | Modify Site Preferences | No |
-| `db-dump` | Create a server-side backup with /usr/bin/mysqldump | Manage Backups | No |
+| `db-dump` | Back up tables with the site prefix privately on the server using mariadb-dump or mysqldump | Manage Backups | No |
 | `design-export` | Export a design to XML | Manage Designs | No |
 | `design-import` | Import design XML supplied in content | Manage Designs | No |
 | `design-list` | List all designs | Manage Designs | Yes |

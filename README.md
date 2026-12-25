@@ -4,7 +4,7 @@
 
 The optional News, LISE and MAMS packages contain experimental third-party patches. The official module developers did not provide these patches. **Use at your own risk!**
 
-[Installation](https://github.com/cmsmadesimple/module-site-agent/wiki/Installation) · [Connection](https://github.com/cmsmadesimple/module-site-agent/wiki/Connection) · [SiteAgent Wiki](https://github.com/cmsmadesimple/module-site-agent/wiki)
+[Installation](https://github.com/cmsmadesimple/module-site-agent/wiki/Installation) · [Connection](https://github.com/cmsmadesimple/module-site-agent/wiki/Connection) · [Module directory](https://github.com/cmsmadesimple/module-site-agent/wiki/Module-directory) · [SiteAgent Wiki](https://github.com/cmsmadesimple/module-site-agent/wiki)
 
 Ask your AI assistant what’s on your CMS Made Simple site. With SiteAgent you can list pages, read a draft, or ask for a new page that stays out of the menu while you review it. You choose which tools the assistant can use on your site.
 
@@ -99,7 +99,7 @@ On a new install, the built-in commands selected by default are `about`, `site-i
 - **Routes and events**  `event-list`, `event-send`, `route-add`, `route-delete`, `route-list`.
 - **Jobs, logs, mail and backups**  `db-dump`, `jobs-list`, `jobs-run`, `log-add`, `log-clear`, `log-list`, `mail-info`, `mail-test`.
 
-Import commands (design-import, gcb-set, stylesheet-import, template-import, udt-import) take their content in the tool call, up to 2 MiB, and need the connected user's CMSMS permission. design-import and udt-import also need the administrator group. For `udt-import`, send `preview: true` to check PHP syntax without saving or executing the code. Review it before saving. Database backups use the server's `mysqldump` utility and stay on the server. For individual descriptions and required permissions, see the [command reference](docs/commands.md).
+Import commands (design-import, gcb-set, stylesheet-import, template-import, udt-import) take their content in the tool call, up to 2 MiB, and need the connected user's CMSMS permission. design-import and udt-import also need the administrator group. For `udt-import`, send `preview: true` to check PHP syntax without saving or executing the code. Review it before saving. The built-in `db-dump` command detects `mariadb-dump` or `mysqldump` and stores a private backup of tables with the site prefix on the server. In **Database settings**, administrators can test PHP access or select a specific installed client. For individual descriptions and required permissions, see the [command reference](docs/commands.md).
 
 To edit a Design Manager template or global content block, read it with `template-export` or `gcb-get` by name or ID. Pass its `revision` as `expected` when saving. If the revision is stale, read the current content and review the changes before retrying.
 
@@ -118,6 +118,7 @@ By default, SiteAgent records authenticated tool calls for 30 days. Expired entr
 | **Connection** | Users with **Use SiteAgent** | Copy the server URL, check connection status or disconnect. |
 | **My commands** | Users with **Use SiteAgent**, including administrators | Choose what your own assistant can do. |
 | **Group permissions** | CMSMS Administrators | Set the site-wide limit and customize each group's list. |
+| **Database settings** | CMSMS Administrators | Choose and test the database dump client used by `db-dump`. |
 | **Media settings** | CMSMS Administrators | Control public folders, extensions, upload limits and file operations. |
 | **Audit log** | Users with **Use SiteAgent** | Review personal tool calls. Administrators and users with **View All SiteAgent Activity** can also review all accounts. |
 | **Log settings** | CMSMS Administrators | Choose outcomes, detail level, retention period and page size. |

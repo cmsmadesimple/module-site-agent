@@ -22,7 +22,7 @@ class SiteAgent extends CMSModule
     public function GetChangeLog() { $fn = __DIR__.'/docs/changelog.inc'; return is_file($fn) ? @file_get_contents($fn) : ''; }
     public function UninstallPreMessage() { return $this->Lang('ask_uninstall'); }
 
-    protected function InitializeAdmin()
+    public function InitializeAdmin()
     {
         parent::InitializeAdmin();
         // CMSMS can redirect signed-out visitors before saving the requested admin URL.

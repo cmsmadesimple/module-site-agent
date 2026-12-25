@@ -26,6 +26,7 @@
 {$mod->SetTabHeader('activity',$mod->Lang('tab_activity'))}
 {if $manage}{$mod->SetTabHeader('commands',$mod->Lang('tab_commands'))}
 {$mod->SetTabHeader('media',$mod->Lang('tab_media'))}
+{$mod->SetTabHeader('database',$mod->Lang('tab_database'))}
 {$mod->SetTabHeader('logsettings',$mod->Lang('tab_logsettings'))}{/if}
 {$mod->EndTabHeaders()}
 {$mod->StartTabContent()}
@@ -44,6 +45,9 @@
 {$mod->EndTab()}
 {$mod->StartTab('media')}
 {include file='module_file_tpl:SiteAgent;admin_tab_media.tpl'}
+{$mod->EndTab()}
+{$mod->StartTab('database')}
+{include file='module_file_tpl:SiteAgent;admin_tab_database.tpl'}
 {$mod->EndTab()}
 {$mod->StartTab('logsettings')}
 {include file='module_file_tpl:SiteAgent;admin_tab_logsettings.tpl'}

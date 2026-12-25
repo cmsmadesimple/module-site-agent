@@ -3,9 +3,11 @@
 > [!WARNING]
 > The optional News package distributed with SiteAgent contains **experimental third-party patches**. These patches do **not** come from the official News developer. **Use at your own risk!**
 
+[Download News-2.51.15-siteagent.1.xml](https://raw.githubusercontent.com/wiki/cmsmadesimple/module-site-agent/downloads/News-2.51.15-siteagent.1.xml) · [[Installation and upgrade notes|Installation]]
+
 News is a core CMSMS module. Check the version and commands in Module Manager and SiteAgent first. If your installation already has authenticated News commands and the publishing fix below, keep it.
 
-The optional `News-2.51.15-siteagent.1.xml` companion for SiteAgent 0.6.0 is a full News module based on upstream 2.51.14. It includes the CMSMS permission checks and a fix for published articles that returned a 404 at their existing URL. Back up the module directory and database and test on a copy before upgrading. See [[Installation]]. Check compatibility again after a CMSMS core upgrade.
+The optional `News-2.51.15-siteagent.1.xml` companion is a full News module based on upstream 2.51.14. It includes the CMSMS permission checks and a fix for published articles that returned a 404 at their existing URL. Back up the module directory and database and test on a copy before upgrading. See [[Installation]]. Check compatibility again after a CMSMS core upgrade.
 
 ## Give writers and publishers different roles
 
