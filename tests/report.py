@@ -45,8 +45,8 @@ try:
     manage('selection-restore', json.dumps(json.dumps(keys)))
     tools = {t['name']: t for t in rpc('tools/list', {})['tools']}
     assert 'module_commands' not in tools
-    for name in ('template-export', 'template-import'):
-        tool = tools[name]
+    for tool_name in ('template-export', 'template-import'):
+        tool = tools[tool_name]
         assert 'file' not in tool['description'] and 'stdin' not in tool['description']
         assert 'file' not in tool['inputSchema']['properties']
     assert 'udt-import' not in tools

@@ -271,6 +271,10 @@ if ($argv[1]==='selection-backup' && $user) {
     Group::load($gid)->GrantPermission('Add Pages');
 } elseif ($argv[1]==='grant-subjects' && $user) {
     $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
+    // A clean CMSMS install may not include a backup module.
+    if (!$db->GetOne("SELECT permission_id FROM {$p}permissions WHERE permission_name=?",['Manage Backups'])) {
+        cms_utils::get_module('SiteAgent')->CreatePermission('Manage Backups',$name);
+    }
     foreach (['Modify Modules','Manage Jobs','Manage Users','Manage Backups'] as $perm) Group::load($gid)->GrantPermission($perm);
 } elseif ($argv[1]==='hide-provider' && $user) {
     if ($db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name.'_alt'])) exit;
@@ -291,6 +295,9 @@ if ($argv[1]==='selection-backup' && $user) {
         $db->Execute("DELETE FROM {$p}module_siteagent_oauth_clients WHERE client_id=?",[$id]);
     }
 } elseif ($argv[1]==='cleanup' && $user) {
+    if ($db->GetOne("SELECT permission_id FROM {$p}permissions WHERE permission_name=? AND permission_text=?",['Manage Backups',$name])) {
+        cms_utils::get_module('SiteAgent')->RemovePermission('Manage Backups');
+    }
     $db->Execute('DELETE FROM '.$p.'user_groups WHERE user_id=? AND group_id=1',[$user->id]);
     $module=cms_utils::get_module('SiteAgent');
     if (class_exists('SiteAgentActivity')) {
