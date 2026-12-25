@@ -11,6 +11,11 @@ if (!$this->CheckPermission(SiteAgent::CONNECT) || !$memberships) {
     echo '<p>'.htmlspecialchars($this->Lang('need_connect_permission'),ENT_QUOTES).'</p>';
     return;
 }
+// Override the menu-derived title after ShowHeader sets up the module icon and help link.
+\CMSMS\HookManager::add_hook('admin_add_footertext', function () {
+    cms_utils::get_theme_object()->set_value('pagetitle', $this->GetFriendlyName());
+    return '';
+});
 $pending = SiteAgentOAuth::pending();
 $manage = isset($memberships[1]) && $this->CheckPermission(SiteAgent::MANAGE);
 $policyGroups = $manage ? SiteAgentSelection::accessGroups() : [];
