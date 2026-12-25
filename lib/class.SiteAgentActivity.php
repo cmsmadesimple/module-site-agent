@@ -96,7 +96,7 @@ final class SiteAgentActivity
     {
         if (is_string($name)) {
             if (isset(SiteAgentCli::builtins()[$name])) return ['CMSCLI',$name];
-            if (in_array($name,['module_commands','settings_get','settings_update','pages_get','pages_update',
+            if (in_array($name,['settings_get','settings_update','pages_get','pages_update',
                 'pages_list','pages_create','pages_read','pages_edit','pages_delete','media_info','media_list',
                 'media_download','media_mkdir','media_move','media_delete','media_upload','media_upload_image'],true)) {
                 return ['SiteAgent',$name];
@@ -183,25 +183,50 @@ final class SiteAgentActivity
     {
         $db=cmsms()->GetDb();
         $review=(bool)SiteAgentSelection::accessGroups($uid,SiteAgent::VIEW_ACTIVITY);
-        $all=$review && ($params['log_scope'] ?? '')==='all';
         $where=['occurred >= ?'];
         $values=[time()-86400*$settings['days']];
         self::prune($module,$settings['days']);
-        $user=$all ? max(0,(int)($params['log_user'] ?? 0)) : (int)$uid;
-        if (!$all || $user) {
+        $user=(int)$uid;
+        if ($review && ($params['log_scope'] ?? '')!=='mine') {
+            $user=max(0,(int)($params['log_user'] ?? 0));
+        }
+        if (!$review || $user) {
             $where[]='user_id=?';
             $values[]=$user;
         }
         $from=' FROM '.self::table().' WHERE ';
-        $filters=['log_scope'=>$all ? 'all' : 'mine','log_user'=>$all ? $user : 0];
-        $view=['review'=>$review,'all'=>$all,'users'=>[],'entry'=>null,'rows'=>[]];
+        $filters=['log_user'=>$review ? $user : 0];
+        $view=['review'=>$review,'users'=>[],'entry'=>null,'rows'=>[]];
         if (isset($params['log_id'])) {
             $entry=$db->GetRow('SELECT *'.$from.implode(' AND ',$where).' AND id=?',
                 array_merge($values,[(int)$params['log_id']]));
             $view['entry']=$entry ?: false;
-        } elseif ($all) {
-            $view['users']=$db->GetArray('SELECT user_id,MAX(username) AS username'.$from.
-                'occurred >= ? GROUP BY user_id ORDER BY username',[$values[0]]);
+        } elseif ($review) {
+            // Include accounts without activity and retain deleted accounts while their entries exist.
+            $accounts=CMS_DB_PREFIX.'users';
+            $view['users']=$db->GetArray('SELECT user_id,username FROM '.$accounts.
+                ' UNION ALL SELECT a.user_id,MAX(a.username) AS username FROM '.self::table().' a'.
+                ' LEFT JOIN '.$accounts.' u ON u.user_id=a.user_id'.
+                ' WHERE a.occurred >= ? AND u.user_id IS NULL GROUP BY a.user_id ORDER BY username',[$values[0]]);
+        }
+        if (!isset($params['log_id'])) {
+            // Use the account and retention limits before applying individual field filters.
+            $scope=$from.implode(' AND ',$where);
+            $choices=['log_provider'=>[],'log_command_name'=>[],'log_client_label'=>[]];
+            $providers=[];
+            foreach ($db->GetArray('SELECT DISTINCT provider,command_name'.$scope,$values) as $pair) {
+                $name=$pair['command_name'];
+                $choices['log_provider'][$pair['provider']]=$pair['provider'];
+                $choices['log_command_name'][$name]=$name;
+                $providers[$name][]=$pair['provider'];
+            }
+            $choices['log_client_label']=$db->GetCol('SELECT DISTINCT client_label'.$scope,$values);
+            foreach ($choices as $key=>$items) {
+                $items=array_filter($items,'strlen');
+                natcasesort($items);
+                $view['choices'][$key]=array_values($items);
+            }
+            $view['providers']=json_encode($providers,JSON_INVALID_UTF8_SUBSTITUTE);
         }
         foreach (['provider','command_name','outcome','client_label'] as $key) {
             $value=$params['log_'.$key] ?? '';
@@ -231,6 +256,8 @@ final class SiteAgentActivity
             $view['rows']=$db->GetArray('SELECT id,occurred,username,client_label,provider,command_name,target,outcome'.$query.' ORDER BY occurred DESC,id DESC LIMIT '.$size.' OFFSET '.(($page-1)*$size),$values);
             $view+=compact('total','pages');
         }
+        $view['filtered']=(bool)array_filter($filters,
+            static function ($value) { return $value!==0 && $value!==''; });
         return $view+compact('page','filters');
     }
 }

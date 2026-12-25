@@ -141,37 +141,4 @@ final class SiteAgentSelection
             'udt'=>'User-defined tags','event'=>'Events','mail'=>'Mail'];
         return $subjects[$prefix] ?? 'CMSCLI';
     }
-
-    /** Use exactly the entries allowed by tools/list, including its user-specific checks. */
-    public static function inventory($inventory,$entries,$filter=null)
-    {
-        $modules=[];
-        foreach ($inventory['modules'] as $module=>$commands) {
-            if ($filter!==null && $module!==$filter) continue;
-            foreach ($commands as $cmd) {
-                $entry=$entries[$cmd['name']] ?? null;
-                if (!$entry || $entry['module']!==$module) continue;
-                $schema=$entry['tool']['inputSchema'];
-                $cmd['description']=$entry['tool']['description'];
-                // CLI file and stdin options are not part of the MCP contract.
-                if ($module==='CMSCLI') {
-                    foreach (['options','operands'] as $kind) {
-                        $cmd[$kind]=array_values(array_filter($cmd[$kind],static function ($arg) use ($schema) {
-                            return isset($schema['properties']->{$arg['name']});
-                        }));
-                    }
-                }
-                if ($filter!==null) $cmd['inputSchema']=$schema;
-                $modules[$module][]=$cmd;
-            }
-        }
-        if ($filter!==null) {
-            $inventory['unavailable']=array_values(array_intersect($inventory['unavailable'],[$filter]));
-            if (isset($modules[$filter]) && $filter!=='CMSCLI') {
-                $inventory['version']=cms_utils::get_module($filter)->GetVersion();
-            }
-        }
-        $inventory['modules']=(object)$modules;
-        return $inventory;
-    }
 }

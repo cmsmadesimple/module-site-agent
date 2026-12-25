@@ -50,10 +50,7 @@ final class SiteAgentTools
 
     public function available()
     {
-        $tools = [['name'=>'module_commands','description'=>'List enabled module commands. Filter by module for its version and MCP input schemas.',
-            'inputSchema'=>['type'=>'object','properties'=>(object)[
-                'module'=>['type'=>'string','description'=>'Exact module name, for example News, LISEArticles or CMSCLI']
-            ],'required'=>[],'additionalProperties'=>false]]];
+        $tools = [];
         if ($this->can('Use FileManager Advanced')) {
             $tools = array_merge($tools, SiteAgentMedia::tools());
         }
@@ -99,17 +96,6 @@ final class SiteAgentTools
         $this->activityCommand=[$this->cli[$name]['module'] ?? 'SiteAgent',$name];
         if (isset($this->cli[$name])) return SiteAgentCli::execute($this->uid,$name,$this->cli[$name],$args);
         if (strpos($name,'media_')===0) return SiteAgentMedia::call($this->uid,$name,$args,$this->media);
-        if ($name==='module_commands') {
-            if (!is_array($args) || array_diff(array_keys($args),['module']) ||
-                (array_key_exists('module',$args) && (!is_string($args['module']) ||
-                    !preg_match(SiteAgentCommandCatalog::MODULE,$args['module'])))) {
-                throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid module filter');
-            }
-            $objects=null;
-            return ['value'=>SiteAgentSelection::inventory(
-                SiteAgentCommandCatalog::read($objects,$this->uid),$this->cli,$args['module'] ?? null
-            )];
-        }
         if (in_array($name,['pages_list','pages_create','pages_read','pages_edit','pages_delete'],true)) {
             return (new SiteAgentPages($this->uid))->call($name,$args,$catalog[$name]['inputSchema'],$this->auditBefore);
         }

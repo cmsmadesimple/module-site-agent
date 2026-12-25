@@ -38,18 +38,17 @@ saved = manage('selection-backup')
 try:
     token, page_id, restricted = json.loads(manage('report-setup'))
     assert restricted
-    keys = ['tool/module_commands', 'tool/pages_read', 'tool/pages_edit',
+    keys = ['tool/pages_read', 'tool/pages_edit',
             'run/CMSCLI/template-export', 'run/CMSCLI/template-import',
             'run/CMSCLI/udt-import', 'run/MAMS/mams-group-list', 'run/MAMS/mams-props-list',
             'run/MAMS/mams-prop-edit', 'run/News/news-edit', 'run/News/news-delete']
     manage('selection-restore', json.dumps(json.dumps(keys)))
     tools = {t['name']: t for t in rpc('tools/list', {})['tools']}
-    core = call('module_commands', {'module':'CMSCLI'})['value']['modules']['CMSCLI']
-    assert {t['name'] for t in core} == {'template-export', 'template-import'}
-    for t in core:
-        assert t['inputSchema'] == tools[t['name']]['inputSchema']
-        assert 'file' not in t['description'] and 'stdin' not in t['description']
-        assert not any(a['name']=='file' for a in t['options'] + t['operands'])
+    assert 'module_commands' not in tools
+    for name in ('template-export', 'template-import'):
+        tool = tools[name]
+        assert 'file' not in tool['description'] and 'stdin' not in tool['description']
+        assert 'file' not in tool['inputSchema']['properties']
     assert 'udt-import' not in tools
     call('udt-import', {'name':name, 'content':'return 1;', 'preview':True}, True)
     for tool in ('mams-group-list','mams-props-list','mams-prop-edit','news-delete'):

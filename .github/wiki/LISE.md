@@ -33,7 +33,7 @@ The command names below use the base names. Use their instance-specific versions
 
 > Compare my articles with the export from LISEArticles. Show me which are new, which match an existing alias and which to skip. Upload the public images first. Preview only the new items and wait for approval.
 
-Use `module_commands` with `{"module":"LISEArticles"}` to check the available tools. Upload images with [[Media]] and use paths relative to uploads. Send the new articles directly to the import command as JSON. No SSH connection, PHP script or server-side input file is required.
+Check the MCP tool list (`tools/list`) for commands enabled for your LISE instance and their input fields. Upload images with [[Media]] and use paths relative to uploads. Send the new articles directly to the import command as JSON. No SSH connection, PHP script or server-side input file is required.
 
 For existing articles, save their original values and review each change separately. Call `lise-item-edit` with the item alias or ID and only the fields you intend to change. Check the export again, including dates, URLs and category aliases. Leave skipped items out of both operations. Rollback of the new batch cannot restore separately edited articles or delete uploaded images.
 

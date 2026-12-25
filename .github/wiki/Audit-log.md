@@ -1,10 +1,12 @@
 # Audit log
 
-In **Site Admin → Site Agent → Audit log**, start with **My activity**. This shows tool calls made through your CMSMS account. Administrators also start here. Choose **All users** to investigate another account. To let a reviewer do that without making them an administrator, grant **Use SiteAgent** and **View All SiteAgent Activity** through active CMSMS groups.
+In **Site Admin → Site Agent → Audit log**, you see calls made through your CMSMS account. Administrators and authorized reviewers see **All users** by default. To let a reviewer do that without making them an administrator, grant **Use SiteAgent** and **View All SiteAgent Activity** through active CMSMS groups.
 
 ## Investigate a change
 
-1. Filter by date (UTC), module, command, connection or outcome. In **All users**, select the CMSMS user as well.
+1. Select **View Filter**. Reviewers can choose a **CMSMS user**, including accounts with no recorded calls. Choose a module to narrow the command list. Module, command and connection choices come from retained activity you can see. Choose an outcome or leave it at **Any**.
+   - Enter dates in UTC or choose **Today**, **Last 7 days** or **Last 30 days**. Each range includes today. You can edit the dates before applying the filter.
+   - Select **Apply filter**. **Applied** stays visible when the panel closes, even if nothing matches. Select **Clear filters** to reset all fields. Clicking an agent label in a result filters by connection.
 2. Open the command. For example, an edit might show `pages_edit`, **Page #18**, `body_html` and **Successful**. Field names tell you what was submitted. With Detailed enabled, the change table can show body lengths and short revision IDs. The page body itself is excluded.
 3. For a failed call, check the error code. For example, `REVISION_CONFLICT` means you should read the latest version and review the changes before trying again. A disabled or unavailable tool shows as **Denied**. An unrecognized command name is recorded as `unknown`.
 4. Use **Back to audit log** to return to the same filters and page.

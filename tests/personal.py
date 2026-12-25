@@ -17,7 +17,7 @@ PRODUCTS = 'lisemyproducts_lise-item-list'
 ARTICLES = 'lisetestarticles_lise-item-list'
 PRODUCT_KEY = 'run/LISEMyProducts/' + PRODUCTS
 ARTICLE_KEY = 'run/LISETestArticles/' + ARTICLES
-SITE = ['tool/pages_list', 'tool/pages_read', 'tool/pages_create', 'tool/module_commands',
+SITE = ['tool/pages_list', 'tool/pages_read', 'tool/pages_create',
         'run/CMSCLI/site-info', PRODUCT_KEY, ARTICLE_KEY]
 
 
@@ -104,10 +104,9 @@ def check_groups(admin, editor):
     original = editor.tools()
     policy = editor.fixture('selection-backup')
     stale = editor.form()
-    selected = ['tool/pages_list', 'tool/module_commands', ARTICLE_KEY]
+    selected = ['tool/pages_list', ARTICLE_KEY]
     assert 'Group commands saved.' in admin.save(selected, 'save_commands', form=group_form(admin, gid))
-    assert set(editor.tools()) == {'pages_list', 'module_commands', ARTICLES}
-    assert set(editor.call('module_commands')['modules']) == {'LISETestArticles'}
+    assert set(editor.tools()) == {'pages_list', ARTICLES}
     editor.call(PRODUCTS, denied=True)
     editor.call('pages_create', denied=True)
     editor.save([], form=stale)
@@ -121,7 +120,7 @@ def check_groups(admin, editor):
     editor.save([], 'save_commands', form=forged)
     assert 'pages_list' in editor.tools()
     admin.save(['tool/pages_delete'], 'save_commands', form=group_form(admin, gid))
-    assert set(editor.tools()) == {'pages_list', 'module_commands', ARTICLES}
+    assert set(editor.tools()) == {'pages_list', ARTICLES}
     admin.save([], 'save_commands', form=group_form(admin, admin.records['group']))
     assert 'pages_create' in admin.tools()
     admin.save(['tool/pages_read'])
@@ -172,20 +171,18 @@ def check(a, b, admin):
     assert set(a.tools()) == {'pages_list'} and 'pages_create' in b.tools()
     a.call('pages_read', {'id': a.records['page']}, True)
     a.call('site-info', denied=True)
-    b.save(['tool/pages_create', 'tool/module_commands', ARTICLE_KEY, 'run/CMSCLI/site-info'])
-    expected = {'pages_create', 'module_commands', ARTICLES, 'site-info'}
+    b.save(['tool/pages_create', ARTICLE_KEY, 'run/CMSCLI/site-info'])
+    expected = {'pages_create', ARTICLES, 'site-info'}
     assert set(b.tools()) == expected and set(a.tools()) == {'pages_list'}
     assert a.fixture('selection-backup') == site_before
-    modules = b.call('module_commands')['modules']
-    assert set(modules) == {'LISETestArticles', 'CMSCLI'}
-    assert b.call('module_commands', {'module':'LISEMyProducts'})['modules'] == {}
+    b.call('module_commands', denied=True)
     b.call(PRODUCTS, denied=True)
     b.call(ARTICLES)
     for user in (a, b):
         user.session.get(ROOT + '/admin/logout.php', params={'__c':user.params['__c']}, timeout=15)
         user.connect()
     assert set(a.tools()) == {'pages_list'} and set(b.tools()) == expected
-    print('Independent saves, ignored submitted user ID, reconnect, LISE inventory and direct calls passed.', flush=True)
+    print('Independent saves, ignored submitted user ID, reconnect, LISE discovery and direct calls passed.', flush=True)
 
     b.fixture('personal-restrict')
     assert not b.admin().select('input[name=m1_save_commands]')
@@ -200,10 +197,9 @@ def check(a, b, admin):
     b.save([], form=stale)
     assert 'pages_create' in b.tools()
     b.fixture('personal-revoke')
-    assert set(b.tools()) == {'module_commands'}
+    assert not b.tools()
     b.call('pages_create', args, True)
     b.call(ARTICLES, denied=True)
-    assert b.call('module_commands')['modules'] == {}
     assert 'personal command selection was saved' in b.save([])
     b.connect()
     assert not b.tools()

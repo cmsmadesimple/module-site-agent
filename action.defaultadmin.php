@@ -52,7 +52,7 @@ if (!$pending) {
     foreach ((new SiteAgentTools($uid))->available() as $tool) {
         $name=$tool['name'];
         $key='tool/'.$name;
-        $readonly=in_array($name,['module_commands','pages_get','pages_read','pages_list','settings_get',
+        $readonly=in_array($name,['pages_get','pages_read','pages_list','settings_get',
             'media_info','media_list','media_download'],true);
         $addRow(SiteAgentSelection::group($name),$key,$name,$readonly,SiteAgentSelection::destructiveTool($key),true);
     }
@@ -188,14 +188,17 @@ if (!$pending) {
         return html_entity_decode($this->create_url($id,'defaultadmin','',['__activetab'=>'activity']+$options),ENT_QUOTES);
     };
     $state=['log_page'=>$log['page']]+$log['filters'];
-    $log['reset']=$urlFor(['log_scope'=>$log['filters']['log_scope']]);
-    $log['switch']=$urlFor(['log_scope'=>$log['all'] ? 'mine' : 'all']);
+    $log['reset']=$urlFor([]);
     $log['back']=$urlFor($state);
     $log['previous']=$urlFor(['log_page'=>$log['page']-1]+$state);
     $log['next']=$urlFor(['log_page'=>$log['page']+1]+$state);
+    $log['has_agent_label']=false;
     foreach ($log['rows'] as $i=>$row) {
         $log['rows'][$i]['url']=$urlFor(['log_id'=>$row['id']]+$state);
-        $log['rows'][$i]['agent_url']=$urlFor(['log_client_label'=>$row['client_label']]+$log['filters']);
+        if (trim($row['client_label'])!=='') {
+            $log['has_agent_label']=true;
+            $log['rows'][$i]['agent_url']=$urlFor(['log_client_label'=>$row['client_label']]+$log['filters']);
+        }
         $log['rows'][$i]['time']=gmdate('Y-m-d H:i:s',$row['occurred']);
     }
     if ($log['entry']) {

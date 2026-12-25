@@ -48,15 +48,16 @@ document.querySelectorAll('#sa-entry [data-copy]').forEach(function(button) {
 </script>
 {/if}
 {else}
-<h3>{if $log.all}{$mod->Lang('log_all')|escape}{else}{$mod->Lang('log_mine')|escape}{/if}</h3>
-{if $log.review}
-<p class="pageoptions"><a href="{$log.switch|escape}">{if $log.all}{$mod->Lang('log_mine')|escape}{else}{$mod->Lang('log_all')|escape}{/if}</a></p>
-{/if}
 {form_start action='defaultadmin'}
 <input type="hidden" name="{$actionid}__activetab" value="activity">
-<input type="hidden" name="{$actionid}log_scope" value="{$log.filters.log_scope}">
-<fieldset class="sa-log-filters"><legend>{$mod->Lang('log_filter')|escape}</legend>
-{if $log.all}
+<div class="sa-filter-panel">
+<input type="checkbox" id="sa-view-filter" aria-controls="sa-log-filters" autocomplete="off">
+<label for="sa-view-filter">{$mod->Lang('log_view_filter')|escape}{if $log.filtered} <strong class="sa-filter-applied">({$mod->Lang('log_applied')|escape})</strong>{/if}</label>
+{if $log.filtered}<a class="sa-filter-reset" href="{$log.reset|escape}">{$mod->Lang('log_reset')|escape}</a>{/if}
+<fieldset id="sa-log-filters" aria-labelledby="sa-filter-title">
+<legend id="sa-filter-title">{$mod->Lang('log_view_filter')|escape}</legend>
+<div class="sa-filter-fields">
+{if $log.review}
 <label>{$mod->Lang('log_user')|escape}
 <select name="{$actionid}log_user">
 <option value="0">{$mod->Lang('log_all')|escape}</option>
@@ -65,9 +66,26 @@ document.querySelectorAll('#sa-entry [data-copy]').forEach(function(button) {
 {/foreach}
 </select></label>
 {/if}
-{foreach ['log_from','log_to','log_provider','log_command_name','log_client_label'] as $key}
+{foreach ['log_from','log_to'] as $key}
 <label>{$mod->Lang($key)|escape}
-<input type="{if $key=='log_from' || $key=='log_to'}date{else}text{/if}" size="16" name="{$actionid}{$key}" value="{$log.filters[$key]|escape}"></label>
+<input type="date" id="sa-{$key}" name="{$actionid}{$key}" value="{$log.filters[$key]|escape}"></label>
+{/foreach}
+<div class="sa-date-shortcuts" hidden>
+<button type="button" data-ui-icon="ui-icon-calendar" data-days="1">{$mod->Lang('log_today')|escape}</button>
+<button type="button" data-ui-icon="ui-icon-calendar" data-days="7">{$mod->Lang('log_week')|escape}</button>
+<button type="button" data-ui-icon="ui-icon-calendar" data-days="30">{$mod->Lang('log_month')|escape}</button>
+</div>
+{foreach $log.choices as $key=>$items}
+<label>{$mod->Lang($key)|escape}
+<select id="sa-{$key}" name="{$actionid}{$key}"{if $key=='log_command_name'} data-providers="{$log.providers|escape}"{/if}>
+<option value="">{$mod->Lang('log_any')|escape}</option>
+{if $log.filters[$key]!=='' && !in_array($log.filters[$key],$items,true)}
+<option selected value="{$log.filters[$key]|escape}">{$log.filters[$key]|escape}</option>
+{/if}
+{foreach $items as $item}
+<option value="{$item|escape}"{if $item===$log.filters[$key]} selected{/if}>{$item|escape}</option>
+{/foreach}
+</select></label>
 {/foreach}
 <label>{$mod->Lang('log_outcome')|escape}
 <select name="{$actionid}log_outcome">
@@ -77,9 +95,42 @@ document.querySelectorAll('#sa-entry [data-copy]').forEach(function(button) {
 {/foreach}
 </select></label>
 <input type="submit" name="{$actionid}filter_log" value="{$mod->Lang('log_filter')|escape}">
-<a href="{$log.reset|escape}">{$mod->Lang('log_reset')|escape}</a>
+</div>
 </fieldset>
+</div>
 {form_end}
+<script>
+{literal}
+(function () {
+    const module = document.getElementById('sa-log_provider');
+    const command = document.getElementById('sa-log_command_name');
+    const providers = new Map(Object.entries(JSON.parse(command.dataset.providers)));
+    const options = Array.from(command.options);
+    function narrow(keepSelection) {
+        const selected = command.value;
+        const matching = options.filter(option => !option.value || !module.value ||
+            (keepSelection && option.value === selected) ||
+            (providers.get(option.value) || []).includes(module.value));
+        command.replaceChildren(...matching);
+        command.value = matching.some(option => option.value === selected) ? selected : '';
+    }
+    module.addEventListener('change', () => narrow(false));
+    narrow(true);
+
+    const shortcuts = document.querySelector('#sa-log-filters .sa-date-shortcuts');
+    shortcuts.hidden = false;
+    // OneEleven replaces icon buttons during initialization.
+    shortcuts.addEventListener('click', event => {
+        const button = event.target.closest('[data-days]');
+        if (!button) return;
+        const date = new Date();
+        document.getElementById('sa-log_to').value = date.toISOString().slice(0, 10);
+        date.setUTCDate(date.getUTCDate() - Number(button.dataset.days) + 1);
+        document.getElementById('sa-log_from').value = date.toISOString().slice(0, 10);
+    });
+})();
+{/literal}
+</script>
 <table class="pagetable" id="sa-activity">
 <thead><tr>
 {foreach ['log_time','log_user','log_client_label','log_provider','log_command_name','log_target','log_outcome'] as $key}
@@ -89,7 +140,7 @@ document.querySelectorAll('#sa-entry [data-copy]').forEach(function(button) {
 <tbody>
 {foreach $log.rows as $row}
 <tr>
-<td>{$row.time}</td><td>{$row.username|escape}</td><td><a href="{$row.agent_url|escape}">{$row.client_label|escape}</a></td>
+<td>{$row.time}</td><td>{$row.username|escape}</td><td>{if isset($row.agent_url)}<a href="{$row.agent_url|escape}">{$row.client_label|escape}</a>{/if}</td>
 <td>{$row.provider|escape}</td><td><a href="{$row.url|escape}">{$row.command_name|escape}</a></td>
 <td>{$row.target|escape}</td><td>{$mod->Lang("log_{$row.outcome}")|escape}</td>
 <td class="pageicon"><a href="{$row.url|escape}" aria-label="{$mod->Lang('log_open')|escape}">{admin_icon icon='icons/extra/info.png'}</a></td>
@@ -103,5 +154,5 @@ document.querySelectorAll('#sa-entry [data-copy]').forEach(function(button) {
 {$mod->Lang('log_page',$log.page,$log.pages,$log.total)|escape}
 {if $log.page<$log.pages}<a href="{$log.next|escape}">{$mod->Lang('log_next')|escape}</a>{/if}
 </p>
-<p class="information">{$mod->Lang('log_client_help')|escape}</p>
+{if $log.has_agent_label}<p class="information">{$mod->Lang('log_client_help')|escape}</p>{/if}
 {/if}

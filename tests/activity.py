@@ -160,8 +160,11 @@ def exercise(first, second, manager):
     assert len(records(first)) == 7
     print('Authenticated reads, writes, failures, denials, invalid bearer and private fields passed.')
 
-    assert 'No matching activity' in manager.admin().get_text()
-    scope = admin(manager, scope='all')
+    scope = admin(manager)
+    users = scope.select_one('select[name=m1_log_user]')
+    assert users.find('option', value='0').get_text() == 'All users'
+    assert manager.name in users.find('option', value=str(manager.uid)).get_text()
+    assert 'No matching activity' in admin(manager, user=manager.uid).get_text()
     assert all(a.name in scope.select_one('#sa-activity').get_text() for a in [first, second])
     forged = admin(second, scope='all', user=first.uid)
     assert not forged.select_one('[name=m1_log_user]')
@@ -196,12 +199,24 @@ def exercise(first, second, manager):
     query = {'scope':'all', 'user':first.uid, 'provider':'SiteAgent', 'command_name':'pages_get',
              'client_label':records(first)[0]['client_label'], 'outcome':'success', 'from':today, 'to':today}
     listing = admin(manager, **query)
+    for field in ('provider', 'command_name', 'client_label'):
+        select = listing.select_one(f'select[name=m1_log_{field}]')
+        assert select.select_one('option[selected]')['value'] == query[field]
+    assert listing.select_one('#sa-view-filter:not([checked])')
+    assert listing.select_one('.sa-filter-applied')
+    cleared = admin(manager, listing.select_one('.sa-filter-reset')['href'])
+    assert not cleared.select_one('[name=m1_log_user] option[selected]')
+    assert not cleared.select_one('.sa-filter-applied')
+    for field in ('provider', 'command_name', 'client_label'):
+        options = cleared.select(f'select[name=m1_log_{field}] option')
+        assert query[field] in [option['value'] for option in options]
     assert 'Page 1 of 2 (12 entries)' in listing.get_text()
     assert len(listing.select('#sa-activity tbody tr')) == 10
     last = admin(manager, listing.find('a', string='Next')['href'])
     assert 'Page 2 of 2 (12 entries)' in last.get_text()
     detail = admin(manager, last.select_one('#sa-activity a[href*="m1_log_id="]')['href'])
     back = admin(manager, detail.find('a', string='Back to audit log')['href'])
+    assert back.select_one('.sa-filter-applied')
     assert 'Page 2 of 2 (12 entries)' in back.get_text()
     assert second.name not in back.select_one('#sa-activity').get_text()
     assert 'No matching activity' in admin(manager, scope='all', to='2001-01-01').get_text()

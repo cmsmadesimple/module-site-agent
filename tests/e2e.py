@@ -213,10 +213,10 @@ try:
         require(requests.post(MCP,headers=headers,json={}).status_code==403,'Group access removal ignored')
         print('Same OAuth grant survived CMSMS logout and enforced subsequent permission removal.')
         raise SystemExit(0)
-    inventory = call('module_commands',{})
-    core={cmd['name'] for cmd in inventory['modules']['CMSCLI']}
+    core={t['name'] for t in rpc('tools/list')['tools']}
+    require('module_commands' not in core,'Retired directory tool still advertised')
     require({'site-down','site-up','site-info','config-set','config-get','site-checksum-generate','site-checksum-verify','cache-clear','template-list','db-dump','db-import','db-reset'} <= core,'Incomplete CMSCLI inventory')
-    print(f'{len(core)} installed CMSCLI built-ins discovered.',flush=True)
+    print(f'{len(core)} enabled tools discovered.',flush=True)
     # Discovered provider commands are off until ticked, so they are checked after the selection is saved below.
     parent = records['page']
     create = {'title':'Integration test','alias':name+'_child','parent_id':parent,'body_text':'First body'}
@@ -288,10 +288,10 @@ try:
                     if not ticked:
                         require(c not in names,'Discovered command exposed before an administrator ticked it')
                         denied_tool(c,{})
-        base_keys=['run/CMSCLI/db-dump','run/CMSCLI/site-info','run/CMSCLI/config-get','run/CMSCLI/config-set','run/CMSCLI/template-list','tool/module_commands']
+        base_keys=['run/CMSCLI/db-dump','run/CMSCLI/site-info','run/CMSCLI/config-get','run/CMSCLI/config-set','run/CMSCLI/template-list']
         base_keys.extend('run/CMSCLI/'+cmd for cmd in ['route-list','pref-get','jobs-list','log-list','module-list','user-list'])
         save_selection(base_keys+(['run/'+sample+'/'+read_cmd,'run/'+sample+'/'+write_cmd] if sample else []))
-        require({t['name'] for t in rpc('tools/list')['tools']}=={'route-list','pref-get','log-list','site-info','config-get','module_commands',*([read_cmd,write_cmd] if sample else [])},'Wrong enabled MCP tools')
+        require({t['name'] for t in rpc('tools/list')['tools']}=={'route-list','pref-get','log-list','site-info','config-get',*([read_cmd,write_cmd] if sample else [])},'Wrong enabled MCP tools')
         denied_tool('db-dump',{})
         for cmd in ('module-list','jobs-list','user-list'):
             denied_tool(cmd,{})
@@ -322,21 +322,17 @@ try:
             require('confirm' not in tools_now[read_cmd]['inputSchema'].get('properties',{}),'Unexpected confirm argument')
             if not tools_now[read_cmd]['inputSchema'].get('required'):
                 call(read_cmd,{})
-            listed={cmd['name'] for cmd in call('module_commands',{})['modules'].get(sample,[])}
-            require({read_cmd,write_cmd} <= listed,'Ticked commands missing from the inventory')
             denied_tool(read_cmd,{'no-such-argument':'x'})
             save_selection([k for k in base_keys])
             require(read_cmd not in {t['name'] for t in rpc('tools/list')['tools']},'Unticked command still listed')
             denied_tool(read_cmd,{})
             denied_tool(write_cmd,{})
-            require(sample not in call('module_commands',{})['modules'],'Unticked provider still in the inventory')
             print('Provider commands ran only while ticked.',flush=True)
         require('Schema Version' in call('site-info',{}),'Missing site information')
         require(call('config-get',{'var':'root_url'})==ROOT,'Incorrect config-get value')
         denied_tool('config-get',{'var':'db_password'})
         denied_tool('config-set',{'var':'db_prefix','value':'test_'})
         denied_tool('template-list',{})
-        visible=call('module_commands',{})['modules']
         print('Selection-gated provider discovery, default-off, direct denial and unticking passed.',flush=True)
         print('Module-grouped settings, saved selection, direct denial and filtered inventory passed.',flush=True)
     finally:

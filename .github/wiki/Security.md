@@ -33,7 +33,7 @@ Open **My commands**, click **Select none**, tick `pages_list` and `pages_read`,
 
 For example, Marketing grants `pages_read`. Editors grants `pages_read` and `pages_edit`. A member of both can use both tools on pages they can edit. If they save only `pages_read` under **My commands**, their assistant loses editing access. Another editor's selection stays unchanged.
 
-SiteAgent applies these limits to `tools/list`, `module_commands` and direct calls on existing connections. Refresh your client if it displays an old list. Native CMSMS permissions still apply. For example, a [[News]] writer can prepare drafts without publishing. Editing page HTML requires **Manage All Content**. [[Media]] requires **Use FileManager Advanced**. Review the permissions enforced by third-party modules before enabling their commands.
+SiteAgent applies these limits to `tools/list` and direct calls on existing connections. Refresh your client if it displays an old list. Native CMSMS permissions still apply. For example, a [[News]] writer can prepare drafts without publishing. Editing page HTML requires **Manage All Content**. [[Media]] requires **Use FileManager Advanced**. Review the permissions enforced by third-party modules before enabling their commands.
 
 ### Decide what may run unattended
 
