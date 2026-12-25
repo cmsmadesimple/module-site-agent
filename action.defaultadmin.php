@@ -17,37 +17,56 @@ if (!$connect && (!$manage || $pending)) {
     echo '<p>'.htmlspecialchars($this->Lang('need_connect_permission'),ENT_QUOTES).'</p>';
     return;
 }
-$groups = [];
-$readonlyKeys = [];
-$destructiveKeys = [];
-if ($manage) {
-    $saved = SiteAgentSelection::saved();
+$saved = SiteAgentSelection::saved();
+$personal = $connect ? SiteAgentSelection::personal($uid) : null;
+$siteRows = $myRows = $keys = $myKeys = [];
+$addRow = static function ($group,$key,$label,$readonly,$destructive,$eligible) use (
+    &$siteRows,&$myRows,&$keys,&$myKeys,$manage,$connect,$saved,$personal
+) {
+    $enabled = SiteAgentSelection::enabled($key,$saved);
+    $row = ['key'=>$key,'name'=>$label,'readonly'=>$readonly,'destructive'=>$destructive,
+        'default'=>SiteAgentSelection::isDefault($key),'checked'=>$enabled];
+    if ($manage) {
+        $siteRows[$group][]=$row;
+        $keys[]=$key;
+    }
+    if ($connect && $enabled && $eligible) {
+        $row['checked']=$personal===null || in_array($key,$personal,true);
+        $myRows[$group][]=$row;
+        $myKeys[]=$key;
+    }
+};
+if (!$pending) {
     foreach ((new SiteAgentTools($uid))->available() as $tool) {
-        $groups[SiteAgentSelection::group($tool['name'])]['MCP tools']['tool/'.$tool['name']]=$tool['name'];
-        if (in_array($tool['name'],['media_info','media_list','media_download'],true)) $readonlyKeys['tool/'.$tool['name']]=true;
-        if (SiteAgentSelection::destructiveTool('tool/'.$tool['name'])) $destructiveKeys['tool/'.$tool['name']]=true;
+        $name=$tool['name'];
+        $key='tool/'.$name;
+        $readonly=in_array($name,['module_commands','pages_get','pages_read','pages_list','settings_get',
+            'media_info','media_list','media_download'],true);
+        $addRow(SiteAgentSelection::group($name),$key,$name,$readonly,SiteAgentSelection::destructiveTool($key),true);
     }
     try {
-        $inventory=SiteAgentCommandCatalog::read();
+        $objects=[];
+        $inventory=SiteAgentCommandCatalog::read($objects,$uid);
+        // Use the MCP permission checks, before applying personal choices, so users can re-enable tools.
+        $eligible=$connect ? SiteAgentCli::entries($uid,$saved,$objects) : [];
         foreach ($inventory['modules'] as $module=>$commands) {
             foreach ($commands as $cmd) {
                 if (empty($cmd['exposed'])) continue;
-                $label=$cmd['name'];
-                if ($module==='CMSCLI' && isset(SiteAgentDeployment::PERMISSIONS[$label])) $label.=' '.$this->Lang('experimental');
-                if (!empty($cmd['destructive'])) $destructiveKeys["run/$module/".$cmd['name']]=true;
-                $subject=SiteAgentSelection::subject($module,$cmd['name']);
-                $groups[$subject]['Callable CLI commands']["run/$module/".$cmd['name']]=$label;
-                if (!empty($cmd['readonly'])) $readonlyKeys["run/$module/".$cmd['name']]=true;
+                $name=$cmd['name'];
+                $label=$name;
+                if ($module==='CMSCLI' && isset(SiteAgentDeployment::PERMISSIONS[$name])) $label.=' '.$this->Lang('experimental');
+                $addRow(SiteAgentSelection::subject($module,$name),"run/$module/$name",$label,
+                    !empty($cmd['readonly']),!empty($cmd['destructive']),($eligible[$name]['module'] ?? null)===$module);
             }
         }
     } catch (DomainException $e) {
         echo '<p>'.htmlspecialchars($this->Lang('inventory_unavailable'),ENT_QUOTES).'</p>';
     }
-    ksort($groups,SORT_NATURAL|SORT_FLAG_CASE);
-    $keys=[];
-    foreach ($groups as $sections) foreach ($sections as $items) $keys=array_merge($keys,array_keys($items));
-    $revision=hash('sha256',serialize([$saved,$keys]));
+    ksort($siteRows,SORT_NATURAL|SORT_FLAG_CASE);
+    ksort($myRows,SORT_NATURAL|SORT_FLAG_CASE);
 }
+$revision=hash('sha256',serialize(['site',$uid,$saved,$keys]));
+$myRevision=hash('sha256',serialize(['personal',$uid,$saved,$personal,$myKeys]));
 // Form fields carry the action id prefix, so they arrive in $params. The one-time nonce stays as a second check.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $_SESSION['siteagent_nonce']) &&
     hash_equals($_SESSION['siteagent_nonce'], (string)$params['siteagent_nonce'])) {
@@ -85,18 +104,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $
         }
         $this->RedirectToAdminTab('media');
     }
-    if (isset($params['save_commands']) && $manage) {
+    $mine=isset($params['save_personal']) || isset($params['inherit_commands']);
+    if (!$pending && ($mine ? $connect : ($manage && isset($params['save_commands'])))) {
         $posted=$params['commands'] ?? [];
-        if (is_array($posted) && !array_filter($posted,function ($v) { return !is_string($v); }) &&
-            ($params['selection_revision'] ?? '') === $revision && isset($params['selection_complete'])) {
+        $allowed=$mine ? $myKeys : $keys;
+        if (!is_array($posted) || array_filter($posted,static function ($v) { return !is_string($v); }) ||
+            array_diff($posted,$allowed) || !isset($params['selection_complete']) ||
+            ($params['selection_revision'] ?? '') !== ($mine ? $myRevision : $revision)) {
+            $this->SetError($this->Lang('selection_stale'));
+        } elseif ($mine) {
+            if (isset($params['inherit_commands'])) {
+                cms_userprefs::remove_for_user($uid,SiteAgentSelection::PERSONAL);
+                $this->SetMessage($this->Lang('personal_inherited'));
+            } else {
+                $value=json_encode(array_values(array_intersect($myKeys,$posted)));
+                cms_userprefs::set_for_user($uid,SiteAgentSelection::PERSONAL,$value);
+                $this->SetMessage($this->Lang('personal_saved'));
+            }
+        } else {
+            // Preserve site choices the current manager cannot see.
             $chosen=array_values(array_intersect($keys,$posted));
             $saved=array_values(array_unique(array_merge(array_diff($saved ?? [],$keys),$chosen)));
             $this->SetPreference(SiteAgentSelection::PREF,json_encode($saved));
             $this->SetMessage($this->Lang('selection_saved'));
-        } else {
-            $this->SetError($this->Lang('selection_stale'));
         }
-        $this->RedirectToAdminTab('commands');
+        $this->RedirectToAdminTab($mine ? 'personal' : 'commands');
     } elseif (isset($params['disconnect'])) {
         cms_userprefs::remove_for_user($uid,'siteagent_grant');
         cms_userprefs::remove_for_user($uid,'siteagent_oauth_code');
@@ -106,18 +138,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $
 }
 $_SESSION['siteagent_nonce'] = bin2hex(random_bytes(24));
 $url = rtrim(cmsms()->GetConfig()['root_url'],'/').'/siteagent/mcp';
-$rows=[];
-foreach ($groups as $module=>$sections) {
-    foreach ($sections as $section=>$items) {
-        foreach ($items as $key=>$name) {
-            $checked=strpos($key,'run/')===0 ? in_array($key,$saved ?? [],true) : SiteAgentSelection::enabled($key,$saved);
-            $rows[$module][]=['key'=>$key,'name'=>$name,'disabled'=>false,'checked'=>$checked,'readonly'=>isset($readonlyKeys[$key]),'default'=>SiteAgentSelection::isDefault($key),'destructive'=>isset($destructiveKeys[$key])];
-        }
-    }
-}
 $smarty=cmsms()->GetSmarty();
 $tpl=$smarty->CreateTemplate($this->GetTemplateResource('defaultadmin.tpl'),null,null,$smarty);
-$tpl->assign(['mod'=>$this,'actionid'=>$id,'manage'=>$manage,'groups'=>$rows,'revision'=>$revision ?? '',
+$tpl->assign(['mod'=>$this,'actionid'=>$id,'manage'=>$manage,'connect'=>$connect,
+    'site_rows'=>$siteRows,'site_revision'=>$revision,'my_rows'=>$myRows,'my_revision'=>$myRevision,
+    'inheriting'=>$personal===null,
     'nonce'=>$_SESSION['siteagent_nonce'],'endpoint'=>$url]);
 if ($manage) {
     $areas=SiteAgentMediaSettings::AREAS;

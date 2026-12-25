@@ -14,7 +14,7 @@ SiteAgent connects your CMSMS account to an assistant that supports the Model Co
 
 1. **Install SiteAgent.** In the CMSMS Module Manager, upload the SiteAgent release XML and finish installation.
 2. **Give your group access.** In **Group Permissions**, grant **Use SiteAgent** to the group whose members will connect. Grant **Manage SiteAgent Commands** to the group responsible for choosing tools for the site.
-3. **Choose a first tool.** Open **Site Admin → Site Agent → MCP commands**, select `pages_list`, and save. For a read-only first session, leave just that tool selected. This selection applies site-wide.
+3. **Choose a first tool.** Have a manager enable `pages_list` under **Site Admin → Site Agent → Site MCP commands**. Then open **My commands**, select only `pages_list`, and save. Your assistant can now list pages without changing anyone else’s selection.
 4. **Connect your assistant.** Copy the HTTPS address from the **Connection** tab. In your assistant, add a custom MCP server named **SiteAgent**, paste the address, and choose **OAuth**. The assistant must be able to reach that address.
 5. **Approve and try it.** Follow the sign-in link, sign in with your CMSMS account, choose how long to allow access, and approve. Return to your assistant and ask:
 
@@ -26,7 +26,7 @@ You should see page titles from your own site. If the tool is missing, check tha
 
 ## Try these requests in ChatGPT
 
-Ask in your own words. The command names below are the tools to enable in **Site Admin → Site Agent → MCP commands**.
+Ask in your own words. The command names below are the tools to enable in **Site Admin → Site Agent → Site MCP commands**.
 
 **Get a second pair of eyes on a page** (`pages_list`, `pages_read`)
 
@@ -57,16 +57,16 @@ Use these as task instructions in a client or scheduler that can call your SiteA
 ### Pages and site settings
 
 - `pages_list` lists accessible pages in site order. `pages_read` reads an editable standard page, including its fields, content blocks, and current revision.
-- `pages_create` creates a standard page. New pages start inactive and hidden from menus unless requested otherwise.
+- `pages_create` creates a standard page. New pages start inactive and hidden from menus unless requested otherwise. If the editor cannot set an alias, omit `alias` and let CMSMS generate it when automatic aliases are enabled. Editors without site-wide page access must supply an editable `parent_id` that accepts children.
 - `pages_edit` updates selected fields using the revision from `pages_read`. For a title alone, use `pages_get` to read it and `pages_update` to change it.
 - `pages_delete` permanently deletes an editable standard page with no children. It requires the current revision, excludes the default page, and is switched off on a new install.
 - `settings_get` reads the site name. `settings_update` changes it.
 - With the optional News, LISE and MAMS patches, SiteAgent checks module permissions when listing and running commands. A specific record or action may need additional rights. Other modules can adopt the same [permission checks](docs/commands.md#authenticated-commands-for-module-developers).
-- `module_commands` shows the command inventory for this connection. Pass a module name such as `LISEArticles` in `module` to see its version and the exact MCP arguments for its enabled commands. Installed, active modules can contribute extra commands. You’ll find these under the module’s name in **MCP commands**, where you can choose which ones to enable.
+- `module_commands` shows the command inventory for this connection. Pass a module name such as `LISEArticles` in `module` to see its version and the exact MCP arguments for its enabled commands. Installed, active modules can contribute extra commands. You’ll find these under the module’s name in **Site MCP commands**, where you can choose which ones to enable.
 
 ### Import a batch of LISE articles
 
-Enable the import, export and rollback commands for the specific LISE instance under **MCP commands**. For example, the import tool for LISEArticles is `lisearticles_lise-items-import`.
+Enable the import, export and rollback commands for the specific LISE instance under **Site MCP commands**. For example, the import tool for LISEArticles is `lisearticles_lise-items-import`.
 
 > Preview these articles in LISEArticles as drafts. Preserve the original dates, category aliases and image references. Show me any duplicate aliases or URLs and wait for my approval before creating anything.
 
@@ -76,7 +76,7 @@ For a migration, upload the public images with `media_upload` and give LISE an i
 
 ### Public media
 
-Enable individual tools under **MCP commands → Media** for users with **Use FileManager Advanced**. They start switched off. In **Media settings**, choose folders, extensions, maximum upload size, automatic image resizing and whether moves and deletions are allowed.
+Enable individual tools under **Site MCP commands → Media** for users with **Use FileManager Advanced**. They start switched off. In **Media settings**, choose folders, extensions, maximum upload size, automatic image resizing and whether moves and deletions are allowed.
 
 JPEG, PNG and WebP are the initial formats. You can also enable static GIF, AVIF, PDF, DOCX, XLSX, PPTX, CSV, JSON, XML and TXT. Use these folders only for public files.
 
@@ -105,7 +105,13 @@ To edit a Design Manager template or global content block, read it with `templat
 
 ## Managing access
 
-The site-wide selection controls which tools a connection can use. Page tools and built-in commands also check the connected user’s CMSMS permissions. For commands contributed by other modules, enabling the command authorizes connected users to call it. SiteAgent does not add a per-command permission check for those commands.
+**Site MCP commands** sets the site-wide limit. Only accounts with **Manage SiteAgent Commands** can change it. Upgrading keeps the existing selection.
+
+**My commands** lets anyone with **Use SiteAgent** narrow access for their own account, including administrators. Initially you follow site settings. Once you save a personal list, newly enabled tools stay off until you select them. Save an empty list to turn everything off for yourself. Choose **Follow site settings** to inherit again. Your choice survives disconnects and reconnects.
+
+SiteAgent checks both lists on every request. CMSMS permissions, module checks and record restrictions still apply. Refresh your client’s tool list if it looks stale. For LISE, select the specific instance tools you need. Leave the generic LISE commands off if you want to limit your assistant to one instance.
+
+**Editing tip**  `body_text` and `content_blocks` replace the supplied blocks with escaped text. Existing markup in those blocks is lost. For HTML edits, use an account with **Manage All Content** and preserve existing embeds.
 
 A connection lasts 24 hours by default. You can choose from 1 to 720 hours when approving it. To end access early, open **Site Admin → Site Agent → Connection** and choose **Disconnect**. Signing out of CMSMS leaves the connection active. Approving another connection with the same account replaces the previous one.
 

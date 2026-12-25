@@ -6,10 +6,11 @@ if (!defined('CMS_VERSION')) exit;
 final class SiteAgentSelection
 {
     const PREF = 'mcp_command_selection';
+    const PERSONAL = 'siteagent_commands';
     /** Read-only core commands that are switched on when the module is installed. Only the built-in CMSCLI commands qualify, because other modules may not be installed. */
     const DEFAULT_COMMANDS = ['about','site-info','module-list','template-list','stylesheet-list','design-list'];
 
-    /** True for the keys that are ticked by default: every native tool and the core default commands. Used by the Default button. */
+    /** Selection used by the Default button and installation. */
     public static function isDefault($key)
     {
         if (strpos($key,'tool/media_')===0) return false;
@@ -20,7 +21,7 @@ final class SiteAgentSelection
         return false;
     }
 
-    /** Selection written at install: the native tools stay on and the discovered default commands are ticked. */
+    /** Only enable defaults available on this installation. */
     public static function defaults($uid)
     {
         $keys = [];
@@ -40,13 +41,36 @@ final class SiteAgentSelection
     {
         $raw = cms_utils::get_module('SiteAgent')->GetPreference(self::PREF,'');
         // Until an administrator saves a selection, preserve existing installations.
-        return $raw === '' ? null : (json_decode($raw,true) ?: []);
+        return $raw === '' ? null : self::decode($raw);
+    }
+
+    private static function decode($raw)
+    {
+        $keys = json_decode($raw);
+        return is_array($keys) && count(array_filter($keys,'is_string'))===count($keys) ? $keys : [];
+    }
+
+    /** Missing means inherit. A saved empty or invalid list permits nothing. */
+    public static function personal($uid)
+    {
+        $raw = cms_userprefs::get_for_user($uid,self::PERSONAL,null);
+        return $raw === null ? null : self::decode($raw);
+    }
+
+    public static function effective($uid)
+    {
+        $site = self::saved();
+        $personal = self::personal($uid);
+        if ($personal === null) return $site;
+        return array_values(array_filter($personal,static function ($key) use ($site) {
+            return self::enabled($key,$site);
+        }));
     }
 
     public static function enabled($key,$saved)
     {
         // Until an administrator saves a selection, destructive native tools stay off.
-        if ($saved === null) return strpos($key,'tool/media_')!==0 && !self::destructiveTool($key);
+        if ($saved === null) return strpos($key,'tool/')===0 && strpos($key,'tool/media_')!==0 && !self::destructiveTool($key);
         return in_array($key,$saved,true);
     }
 
@@ -56,11 +80,9 @@ final class SiteAgentSelection
         return $key==='tool/media_move' || strpos($key,'tool/') === 0 && (bool)preg_match('/(^|_)(delete|remove)(_|$)/D',substr($key,5));
     }
 
-    /** True only when an administrator has ticked this key. Discovered commands are off until then. */
-    public static function allows($key)
+    public static function allows($uid,$key)
     {
-        $saved = self::saved();
-        return $saved !== null && in_array($key,$saved,true);
+        return self::enabled($key,self::effective($uid));
     }
 
     public static function group($name)

@@ -206,6 +206,18 @@ if ($argv[1]==='selection-backup' && $user) {
     $group->GrantPermission('Manage All Content');
     $group->GrantPermission('Use FileManager Advanced');
     $group->GrantPermission('Add Pages');
+} elseif (in_array($argv[1],['personal-grant','personal-restrict','personal-revoke'],true) && $user) {
+    $group=Group::load($db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]));
+    if ($argv[1]==='personal-grant') {
+        foreach (['Add Pages','lisemyproducts_modify_item','lisetestarticles_modify_item'] as $perm) $group->GrantPermission($perm);
+    } else {
+        // The local core's Group::RemovePermission calls a misspelled method.
+        if (!$group || $group->id<=1 || $group->name!==$name) exit(2);
+        $remove=$argv[1]==='personal-restrict' ? ['Manage SiteAgent Commands'] : ['Add Pages','lisetestarticles_modify_item'];
+        foreach ($remove as $perm) {
+            if (!$db->Execute('DELETE FROM '.$p.'group_perms WHERE group_id=? AND permission_id=?',[$group->id,CmsPermission::get_perm_id($perm)])) exit(2);
+        }
+    }
 } elseif ($argv[1]==='grant-create' && $user) {
     $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
     Group::load($gid)->GrantPermission('Add Pages');
@@ -231,8 +243,8 @@ if ($argv[1]==='selection-backup' && $user) {
         $db->Execute("DELETE FROM {$p}module_siteagent_oauth_clients WHERE client_id=?",[$id]);
     }
 } elseif ($argv[1]==='cleanup' && $user) {
-    $child=$db->GetOne('SELECT content_id FROM '.$p.'content WHERE owner_id=? AND content_alias=?',[$user->id,$name.'_child']);
-    if ($child) $ops->LoadContentFromId($child)->Delete();
+    $children=$db->GetCol('SELECT content_id FROM '.$p.'content WHERE owner_id=? AND (content_alias=? OR content_name=?)',[$user->id,$name.'_child',$name.'_child']);
+    foreach ($children as $child) $ops->LoadContentFromId($child)->Delete();
     $id=$db->GetOne('SELECT content_id FROM '.$p.'content WHERE owner_id=? AND content_alias=?',[$user->id,$name]);
     if ($id) $ops->LoadContentFromId($id)->Delete();
     foreach ([$name,$name.'_base'] as $templateName) {

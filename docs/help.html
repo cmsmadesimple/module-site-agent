@@ -6,10 +6,12 @@
 <p>In CMSMS Group Permissions, grant <strong>Use SiteAgent</strong> to groups allowed to connect. Grant <strong>Manage SiteAgent Commands</strong> to groups responsible for the site-wide command selection. Assign both permissions when a group needs both roles. Review group assignments after upgrading from 0.1.0.</p>
 
 <h3>Choose commands</h3>
-<p>Open Site Admin &gt; Site Agent &gt; MCP commands, select commands by subject and save. Commands found in other installed, active modules are listed under the module name and stay off until you tick them. Built-in commands and page tools also require the connected account's current CMSMS permissions.</p>
+<p><strong>Site MCP commands</strong> sets the maximum access for everyone. Only users with <strong>Manage SiteAgent Commands</strong> can save this tab. The existing site selection is preserved on upgrade.</p>
+<p><strong>My commands</strong> lets each account with <strong>Use SiteAgent</strong> choose fewer tools, including administrators. For a read-only start, choose only <code>pages_list</code> and save. Your choice survives reconnects and leaves other accounts unchanged.</p>
+<p>Until you save, you follow the site settings. After saving, newly enabled tools stay off for you until selected. Save an empty list to disable every tool for your account. Choose <strong>Follow site settings</strong> to inherit again. SiteAgent checks both lists and current account permissions on each request. Refresh your client’s tool list if it looks stale.</p>
 
-<p>On a fresh install, SiteAgent selects the native tools available to the installing account except <code>pages_delete</code>. It also selects six built-in commands when available: <code>about</code>, <code>site-info</code>, <code>module-list</code>, <code>template-list</code>, <code>stylesheet-list</code> and <code>design-list</code>. Review this selection before connecting a client. Saving an empty selection disables all tools.</p>
-<p>SiteAgent includes its built-in commands. Installing CMSCLI is optional. Commands contributed by other modules appear under the module name. Enabling one allows connected SiteAgent users to call it. SiteAgent applies no additional per-command permission check for those commands.</p>
+<p>On a fresh install, SiteAgent selects the native tools available to the installing account except <code>pages_delete</code> and media tools. It also selects six built-in commands when available: <code>about</code>, <code>site-info</code>, <code>module-list</code>, <code>template-list</code>, <code>stylesheet-list</code> and <code>design-list</code>. Review this selection before connecting a client. Saving an empty selection disables all tools.</p>
+<p>SiteAgent includes its built-in commands. Installing CMSCLI is optional. Commands contributed by other modules appear under the module name. Modules can check their own permissions and record restrictions. For access to a single LISE instance, select its tools and leave the generic LISE commands off.</p>
 
 <p>With the optional News, LISE and MAMS patches, SiteAgent checks module permissions when listing and running commands. Refresh the connection after a permission change. Older modules may show commands that the connected account cannot run.</p>
 <p>Ask your assistant to call <code>module_commands</code> with <code>module</code> set to the exact module name, for example <code>LISEArticles</code>. This returns the module version and the MCP arguments for its enabled commands. A module can still require additional permissions.</p>
@@ -64,7 +66,7 @@ url = "https://your-site.example/siteagent/mcp"
 <p>A local site that uses a self-signed or mkcert certificate must be trusted by the client's runtime. If a client cannot connect, install the certificate root in the system trust store, or point the client at the root file, for example with <code>SSL_CERT_FILE</code>. Connection problems show up in the client's MCP log.</p>
 
 <h3>Try these requests in ChatGPT</h3>
-<p>Ask in your own words. The command names below are the tools to enable in <strong>Site Admin → Site Agent → MCP commands</strong>.</p>
+<p>Ask in your own words. The command names below are the tools to enable in <strong>Site Admin → Site Agent → Site MCP commands</strong>.</p>
 <p><strong>Get a second pair of eyes on a page</strong> (<code>pages_list</code>, <code>pages_read</code>)</p>
 <blockquote><p>Find our About page and read the introduction. What would a first-time visitor learn about us? Suggest a clearer opening paragraph here in chat so I can compare the two.</p></blockquote>
 <p><strong>Prepare a draft for review</strong> (<code>pages_create</code>)</p>
@@ -89,21 +91,22 @@ url = "https://your-site.example/siteagent/mcp"
 <li><strong><code>invalid_request</code>:</strong> the client sent a scope or the wrong resource.</li>
 <li><strong>A missing tool:</strong> check the selected commands, that the provider module is installed and active, and, for built-in tools, the connected user's CMSMS permissions.</li>
 <li><strong>A command from another module is not listed:</strong> it may use cmscli features the PHP port does not provide.</li>
-<li><strong>The selection no longer matches the installed commands:</strong> open the MCP commands tab and save it again.</li>
+<li><strong>The selection no longer matches the installed commands:</strong> open the Site MCP commands tab and save it again.</li>
 </ul>
 
 <h3>License</h3>
 <p>SiteAgent module and client code are distributed under the GNU General Public License, version 2 or later. See LICENSE for the full text.</p>
 
 <h3>Page HTML and image uploads</h3>
-<p>With Manage All Content, use pages_read to get a page's source and revision. Send body_html or content_blocks_html to pages_edit for just the blocks you want to replace. The same fields are available on pages_create. Plain text inputs continue to escape markup. Existing static cms_module, include, ldelim and rdelim tags can be retained in their original block. Tags of installed, active plugin modules, such as {News} or {FormBuilder form='contact'}, can be added or changed when every parameter is a plain literal: a quoted string without braces, $, backticks, # or backslashes, a number, true or false. Variables, modifiers and nested tags are rejected, and so are all other brace expressions.</p>
+<p>For <code>pages_create</code>, an editor with Add Pages who cannot set an alias should omit <code>alias</code>. CMSMS can generate it from the menu text or title when automatic aliases are enabled. Without Manage All Content or Modify Any Page, supply an editable <code>parent_id</code> that accepts children.</p>
+<p>With Manage All Content, use pages_read to get a page's source and revision. Send body_html or content_blocks_html to pages_edit for just the blocks you want to replace. The same fields are available on pages_create. <strong>Plain text replaces the selected block and removes existing markup.</strong> Omit blocks you want to keep. Existing static cms_module, include, ldelim and rdelim tags can be retained in their original block. Tags of installed, active plugin modules, such as {News} or {FormBuilder form='contact'}, can be added or changed when every parameter is a plain literal: a quoted string without braces, $, backticks, # or backslashes, a number, true or false. Variables, modifiers and nested tags are rejected, and so are all other brace expressions.</p>
 <p>pages_edit and pages_delete refuse a page that another user has open in the admin editor, as long as that lock has not expired. When the connected user's own lock exists, a successful pages_edit releases it, the way Save does in the editor.</p>
 <h3>Check a user-defined tag before saving</h3>
 <p>Only enable <code>udt-import</code> for a trusted administrator. Send the PHP body in <code>content</code> with <code>preview</code> set to true. SiteAgent checks syntax without executing or saving the code. Review the source and keep a copy of the previous version before saving. A successful syntax check cannot predict runtime behavior.</p>
 
 <h3>Preview and import LISE articles</h3>
 <p>Use <code>media_upload</code> for public images and send new items directly in <code>items-json</code>. No server file or SSH login is required. Edit existing articles separately. Rolling back an import leaves those edits and uploaded files in place.</p>
-<p>In <strong>MCP commands</strong>, select the import and export tools for your LISE instance. Enable rollback separately if needed. The connected user needs permission to modify items in that instance.</p>
+<p>In <strong>Site MCP commands</strong>, select the import and export tools for your LISE instance. Enable rollback separately if needed. The connected user needs permission to modify items in that instance.</p>
 <p>Try asking: &ldquo;Preview these articles as drafts. Check the categories, original dates, images and URLs, show me conflicts, and wait for approval.&rdquo;</p>
 <ol>
 <li>Submit up to 25 new items as inline JSON (64 KiB maximum). Preview creates no articles. Existing aliases and URL conflicts are rejected.</li>
@@ -118,7 +121,7 @@ url = "https://your-site.example/siteagent/mcp"
 <li><strong>imports</strong> supports CSV, JSON, XML and TXT. Uploading a file does not run an import.</li>
 </ul>
 <p>For a public PDF, enable documents, PDF and media_upload. Try asking: &ldquo;Upload my guide as guide.pdf in the documents folder and give me its public URL.&rdquo; PDF checks require pdfinfo and prlimit. Office checks need ZIP and XMLReader. Files with unsupported or active content may be rejected.</p>
-<p>Choose individual tools under <strong>MCP commands &gt; Media</strong>. They start disabled and require <strong>Use FileManager Advanced</strong>. Set the area to documents or imports for those folders. If omitted, the area is images.</p>
+<p>Choose individual tools under <strong>Site MCP commands &gt; Media</strong>. They start disabled and require <strong>Use FileManager Advanced</strong>. Set the area to documents or imports for those folders. If omitted, the area is images.</p>
 <p>Try asking: “Upload this WebP as blog/header.webp, resize it to fit within 1200 pixels and show me its URL. Leave my pages unchanged.”</p>
 <ul>
 <li>Use <code>media_list</code>, <code>media_info</code> and <code>media_download</code> to browse folders, check dimensions and checksums, and retrieve images.</li>

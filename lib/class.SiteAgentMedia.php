@@ -66,7 +66,7 @@ final class SiteAgentMedia
 
     public static function call($uid,$name,$args)
     {
-        if (!check_permission($uid,'Use FileManager Advanced') || !SiteAgentSelection::allows('tool/'.$name))
+        if (!check_permission($uid,'Use FileManager Advanced') || !SiteAgentSelection::allows($uid,'tool/'.$name))
             throw new DomainException('Media tool unavailable');
         $schema=array_column(self::tools(),'inputSchema','name')[$name] ?? null;
         if (!$schema || !is_array($args) || array_diff($schema['required'],array_keys($args)) ||
