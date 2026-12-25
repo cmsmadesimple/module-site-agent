@@ -37,7 +37,7 @@ class SiteAgent extends CMSModule
         });
     }
 
-    public function GetVersion() { return '0.6.2'; }
+    public function GetVersion() { return '0.7.0'; }
     public function HasAdmin() { return true; }
     public function GetAdminSection() { return 'siteadmin'; }
     public function GetFriendlyName() { return $this->Lang('friendlyname'); }

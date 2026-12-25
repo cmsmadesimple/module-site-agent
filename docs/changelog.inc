@@ -1,4 +1,4 @@
-<h4>Unreleased</h4>
+<h4>Version 0.7.0</h4>
 <ul>
     <li>Media settings now let you enter the upload limit in KB or MB. Existing limits are preserved.</li>
     <li>Choose tools for your own account in <strong>My commands</strong> without changing anyone else’s selection (<a href="https://github.com/cmsmadesimple/module-site-agent/issues/1">#1</a>). Save an empty list to disable all tools for yourself, or choose <strong>Follow group permissions</strong> to inherit again.</li>
