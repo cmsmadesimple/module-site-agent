@@ -7,7 +7,7 @@ LISE was written by **@jomorg**.
 
 Install the optional LISE build described in [[Installation]] if you need these features. A LISE instance is one list, such as **LISEArticles** or **LISEEvents**. Each instance has its own fields, categories and commands.
 
-In **MCP commands**, look under the instance you intend to use. For example, `lisearticles_lise-item-list` targets LISEArticles. Select individual tools there. The base LISE commands take an explicit `instance` argument and can target different lists.
+Follow [[Security]] to enable commands for the instance you intend to use. For example, `lisearticles_lise-item-list` targets LISEArticles. Select individual tools there. The base LISE commands take an explicit `instance` argument and can target different lists. Leave them disabled when access should be limited to a single instance. Check the account’s other groups for overlapping grants.
 
 > Read LISEArticles only. Show me three items, their aliases and categories. Which fields would a new item need? Don't create anything.
 

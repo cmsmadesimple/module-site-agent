@@ -18,6 +18,14 @@ Send only changed fields with the ID and the revision returned by `pages_read`. 
 
 > Create a draft called “Holiday hours”. Keep it inactive and hidden from menus. Give me the ID so I can check it in CMSMS.
 
-Use `pages_create` for a standard page. Verify the parent, template and menu visibility before publishing. See [[MAMS]] for existing protected pages.
+Use `pages_create` for a standard page. The account needs **Add Pages**. Unless it has **Manage All Content** or **Modify Any Page**, pass a `parent_id` for a page the account can edit that accepts children.
+
+Inspect the `pages_create` schema. If it lists `alias`, supply a unique alias or an empty string for automatic generation. If the editor cannot set an alias, omit the field. With automatic aliases enabled, CMSMS uses the menu text or title. For example, an editor creating a child of page 42 can send the following when the schema omits `alias`.
+
+```json
+{"title": "Holiday hours", "parent_id": 42, "body_text": "We close at noon on Friday."}
+```
+
+Check the returned alias, parent, template and visibility before publishing. If an older schema requires an alias but omits it from the properties, see [[Troubleshooting]]. See [[MAMS]] for existing protected pages.
 
 `pages_delete` is separately enabled and permanent. It requires a fresh revision and an editable standard page without children. The default page cannot be deleted.

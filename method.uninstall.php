@@ -7,4 +7,4 @@ SiteAgentOAuthClients::uninstall();
 $this->RemovePermission(SiteAgent::CONNECT);
 $this->RemovePermission(SiteAgent::MANAGE);
 $this->RemovePreference();
-cmsms()->GetDb()->Execute('DELETE FROM '.CMS_DB_PREFIX.'userprefs WHERE preference IN (?,?)',['siteagent_grant','siteagent_oauth_code']);
+cmsms()->GetDb()->Execute('DELETE FROM '.CMS_DB_PREFIX.'userprefs WHERE preference IN (?,?,?)',['siteagent_grant','siteagent_oauth_code',SiteAgentSelection::PERSONAL]);

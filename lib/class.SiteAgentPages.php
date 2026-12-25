@@ -105,7 +105,7 @@ final class SiteAgentPages
     public function catalog()
     {
         $id = ['type'=>'integer','minimum'=>1];
-        $body = ['type'=>'string','maxLength'=>12000,'description'=>'Plain text for the default content block (content_en). HTML is escaped'];
+        $body = ['type'=>'string','maxLength'=>12000,'description'=>'Replace the default block (content_en) with plain text. Existing markup is lost and HTML is escaped'];
         $blocks = ['type'=>'object','additionalProperties'=>['type'=>'string','maxLength'=>12000],
             'description'=>'Plain text values for the other content blocks of the page template, keyed by block id as returned by pages_read'];
         $content = ['body_text'=>$body,'content_blocks'=>$blocks];
@@ -133,8 +133,8 @@ final class SiteAgentPages
                 ['id'=>$id,'revision'=>['type'=>'string']],['id','revision']);
         }
         if (check_permission($this->uid,'Add Pages')) {
-            $add('pages_create','Create a standard page. It is inactive and hidden from menus unless active or show_in_menu is set. Omit parent_id for root if permitted.',
-                array_merge($fields,$content),['title','alias']);
+            $add('pages_create','Create a standard page. It is inactive and hidden from menus unless active or show_in_menu is set. Supply an editable parent unless root creation is permitted. If alias is unavailable, CMSMS handles automatic alias generation.',
+                array_merge($fields,$content),isset($fields['alias']) ? ['title','alias'] : ['title']);
         }
         return $tools;
     }
@@ -327,8 +327,17 @@ final class SiteAgentPages
     public function call($name,$args,$schema)
     {
         $properties = (array)$schema['properties'];
-        if (!is_array($args) || array_diff(array_keys($args),array_keys($properties)) ||
-            array_diff($schema['required'],array_keys($args))) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
+        if (!is_array($args)) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
+        $missing=array_diff($schema['required'],array_keys($args));
+        $unknown=array_diff_key($args,$properties);
+        if ($missing || $unknown) {
+            throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments',[
+                'missing'=>array_values($missing),
+                'unknown'=>array_map(static function ($key) {
+                    return preg_match('/^[a-zA-Z0-9_-]{1,64}$/D',(string)$key) ? $key : '(invalid name)';
+                },array_slice(array_keys($unknown),0,20))
+            ]);
+        }
         foreach ($args as $key=>$v) {
             $spec=$properties[$key];
             switch ($spec['type']) {
@@ -374,7 +383,7 @@ final class SiteAgentPages
                     $parentPage=$ops->LoadContentFromId($parent);
                     if (!$parentPage || !$parentPage->WantsChildren()) throw new DomainException('Parent cannot accept children');
                 }
-                if ($args['alias']!=='' && $this->db->GetOne('SELECT content_id FROM '.$table.' WHERE content_alias=? LIMIT 1 FOR UPDATE',[$args['alias']])) throw new DomainException('Alias already exists');
+                if (($args['alias'] ?? '')!=='' && $this->db->GetOne('SELECT content_id FROM '.$table.' WHERE content_alias=? LIMIT 1 FOR UPDATE',[$args['alias']])) throw new DomainException('Alias already exists');
                 $defaults=CmsContentManagerUtils::get_pagedefaults();
                 $page=$ops->CreateNewContent('content');
                 if (!$page) throw new RuntimeException('Content type unavailable');
