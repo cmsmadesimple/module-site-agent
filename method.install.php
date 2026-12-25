@@ -4,6 +4,7 @@
 #--------------------------------------------------
 if (!defined('CMS_VERSION')) exit;
 SiteAgentOAuthClients::install();
+SiteAgentActivity::install($this);
 $this->CreatePermission(SiteAgent::CONNECT);
 $this->CreatePermission(SiteAgent::MANAGE);
 

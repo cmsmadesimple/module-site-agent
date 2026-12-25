@@ -5,6 +5,7 @@
 * [[Installation]]
 * [[Connection]]
 * [[Permissions and security|Security]]
+* [[Audit log|Audit-log]]
 
 **Content**
 

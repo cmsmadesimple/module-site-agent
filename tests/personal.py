@@ -35,11 +35,11 @@ class Account:
         page.raise_for_status()
         return BeautifulSoup(page.content, 'html.parser')
 
-    def connect(self):
+    def connect(self, client=None):
         self.session = requests.Session()
         verifier = secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
-        client = dict(client_id='siteagent-local', redirect_uri='http://127.0.0.1:49152/callback', resource=MCP)
+        client = client or dict(client_id='siteagent-local', redirect_uri='http://127.0.0.1:49152/callback', resource=MCP)
         self.session.get(ROOT + '/siteagent/authorize', params=dict(client, code_challenge_method='S256',
                          code_challenge=challenge, response_type='code', state=secrets.token_urlsafe(24)), timeout=15)
         self.session.post(ROOT + '/admin/login.php', data=dict(username=self.name, password=self.records['password'],
@@ -223,22 +223,23 @@ def check(a, b, admin):
     print('Site policy, stale form, revoked permissions, empty list, inheritance and manager alias checks passed.')
 
 
-first = Account()
-try:
-    second = Account()
+if __name__ == "__main__":
+    first = Account()
     try:
-        original = first.fixture('selection-backup')
+        second = Account()
         try:
-            first.fixture('selection-restore', json.dumps(json.dumps(SITE)))
-            administrator = Account(admin=True)
+            original = first.fixture('selection-backup')
             try:
-                check(first, second, administrator)
+                first.fixture('selection-restore', json.dumps(json.dumps(SITE)))
+                administrator = Account(admin=True)
+                try:
+                    check(first, second, administrator)
+                finally:
+                    administrator.fixture('cleanup')
             finally:
-                administrator.fixture('cleanup')
+                first.fixture('selection-restore', original)
+                assert first.fixture('selection-backup') == original
         finally:
-            first.fixture('selection-restore', original)
-            assert first.fixture('selection-backup') == original
+            second.fixture('cleanup')
     finally:
-        second.fixture('cleanup')
-finally:
-    first.fixture('cleanup')
+        first.fixture('cleanup')

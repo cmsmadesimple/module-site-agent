@@ -58,14 +58,14 @@ final class SiteAgentSelection
         return $raw === null ? null : self::decode($raw);
     }
 
-    /** Only active CMSMS groups granting Use SiteAgent participate. Group 1 is Administrators. */
-    public static function accessGroups($uid=null)
+    /** Only active CMSMS groups granting the requested permission participate. Group 1 is Administrators. */
+    public static function accessGroups($uid=null,$permission=SiteAgent::CONNECT)
     {
         $members = $uid===null ? null : array_flip(UserOperations::get_instance()->GetMemberGroups($uid) ?: []);
         $groups = [];
         foreach (Group::load_all() ?: [] as $group) {
             if (!$group->active || ($members!==null && !isset($members[$group->id]))) continue;
-            if ($group->id===1 || $group->HasPermission(SiteAgent::CONNECT)) {
+            if ($group->id===1 || $group->HasPermission($permission)) {
                 $groups[$group->id]=$group->name;
             }
         }

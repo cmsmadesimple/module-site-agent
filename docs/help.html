@@ -5,6 +5,14 @@
 <h3>Access and group permissions</h3>
 <p>In CMSMS Group Permissions, grant <strong>Use SiteAgent</strong> to groups allowed to connect. Members of the CMSMS Administrators group manage the group and media settings. Granting Manage SiteAgent Commands alone to another group no longer exposes these tabs.</p>
 
+<h3>Review activity</h3>
+<p>Open <strong>Audit log → My activity</strong> to review your assistant’s authenticated tool calls. Filter by date, module, command, connection or outcome. Open a command to see the account, target, field names, duration and any error code. Existing connections show MCP until reconnected.</p>
+<p>Administrators and reviewers with <strong>View All SiteAgent Activity</strong> can switch to <strong>All users</strong> and filter by account. A copied link requires sign-in and permission to view that entry. A copied summary contains the username. Review it before sharing.</p>
+<p>Administrators can use <strong>Log settings</strong> to choose outcomes, detail level, page size and retention. The default is 30 days. Shortening retention removes older entries. SiteAgent excludes credentials, file contents and raw requests and responses. The CMSMS admin log stays separate.</p>
+
+<p>Under <strong>Log settings → Audit detail level</strong>, choose <strong>Basic</strong> for command history, <strong>Standard</strong> (default) to include targets and submitted field names, or <strong>Detailed</strong> to add selected changes to successful writes. Detailed entries can expose titles, the site name and filenames to authorized reviewers. Changes apply to new entries. Reducing the level leaves earlier entries intact.</p>
+<p>Open an entry to compare <strong>Before</strong> and <strong>After</strong>. A page edit can show its title, publication status, parent and body length. A completed upload can show its filename, type and final size. Extra details are limited to 2 KB per entry. Reads, previews, denied calls and failures have no change table. Copy summary excludes the change table.</p>
+
 <h3>Choose commands</h3>
 <p>Administrators can open <strong>Group permissions</strong> and load <strong>Site-wide limit</strong> to set the maximum access for everyone. Upgrading keeps the existing site selection.</p>
 <p>Select an active CMSMS group with Use SiteAgent, choose <strong>Load permissions</strong> and save the commands it should grant. Saving an empty list grants none through that group. Choose <strong>Follow site-wide limit</strong> to restore inheritance.</p>

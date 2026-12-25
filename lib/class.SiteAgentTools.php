@@ -9,8 +9,28 @@ if (!defined('CMS_VERSION')) exit;
 final class SiteAgentTools
 {
     private $uid;
-    private $cli=[];
     private $db;
+    private $cli=[];
+    private $activityCommand;
+    private $auditBefore=[];
+    private $media=[];
+
+    public function auditDetails(array $args,$value)
+    {
+        [$module,$name]=$this->activityCommand;
+        if ($module==='SiteAgent') {
+            return SiteAgentAuditDetails::native($name,$this->auditBefore,$value,$this->media);
+        }
+        if ($module!=='CMSCLI') {
+            return SiteAgentAuditDetails::provider($this->cli[$name]['command'],$name,$args);
+        }
+        return null;
+    }
+
+    public function activityCommand()
+    {
+        return $this->activityCommand;
+    }
 
     public function __construct($uid)
     {
@@ -72,10 +92,13 @@ final class SiteAgentTools
 
     public function call($name, $args)
     {
+        $this->activityCommand=null;
+        $this->auditBefore=$this->media=[];
         $catalog = array_column($this->catalog(),null,'name');
         if (!is_string($name) || !isset($catalog[$name])) throw new SiteAgentToolError('TOOL_UNAVAILABLE','Tool unavailable or permission denied');
+        $this->activityCommand=[$this->cli[$name]['module'] ?? 'SiteAgent',$name];
         if (isset($this->cli[$name])) return SiteAgentCli::execute($this->uid,$name,$this->cli[$name],$args);
-        if (strpos($name,'media_')===0) return SiteAgentMedia::call($this->uid,$name,$args);
+        if (strpos($name,'media_')===0) return SiteAgentMedia::call($this->uid,$name,$args,$this->media);
         if ($name==='module_commands') {
             if (!is_array($args) || array_diff(array_keys($args),['module']) ||
                 (array_key_exists('module',$args) && (!is_string($args['module']) ||
@@ -88,7 +111,7 @@ final class SiteAgentTools
             )];
         }
         if (in_array($name,['pages_list','pages_create','pages_read','pages_edit','pages_delete'],true)) {
-            return (new SiteAgentPages($this->uid))->call($name,$args,$catalog[$name]['inputSchema']);
+            return (new SiteAgentPages($this->uid))->call($name,$args,$catalog[$name]['inputSchema'],$this->auditBefore);
         }
         $keys = $catalog[$name]['inputSchema']['required'];
         if (!is_array($args) || array_diff($keys,array_keys($args)) || array_diff(array_keys($args),$keys)) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
@@ -111,6 +134,7 @@ final class SiteAgentTools
             if (!is_string($value)) throw new DomainException('Record unavailable');
             if ($change && $value !== $args['expected']) throw new DomainException('Value has changed. Read it again.');
             if ($change && $value !== $args['value']) {
+                $this->auditBefore['value']=$value;
                 $value = $args['value'];
                 if ($area === 'pages') {
                     $page = ContentOperations::get_instance()->LoadContentFromId($id,true);
@@ -119,7 +143,10 @@ final class SiteAgentTools
                     $page->SetName($value);
                     $page->SetLastModifiedBy($this->uid);
                     $page->Save();
-                } else cms_siteprefs::set('sitename',$value);
+                    $this->auditBefore['saved']=$page->Name();
+                } else {
+                    cms_siteprefs::set('sitename',$value);
+                }
                 audit($id,'SiteAgent',$name.' by CMSMS user '.$this->uid);
             }
         } catch (Throwable $e) {

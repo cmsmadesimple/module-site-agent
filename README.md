@@ -103,6 +103,14 @@ Import commands (design-import, gcb-set, stylesheet-import, template-import, udt
 
 To edit a Design Manager template or global content block, read it with `template-export` or `gcb-get` by name or ID. Pass its `revision` as `expected` when saving. If the revision is stale, read the current content and review the changes before retrying.
 
+## Review your assistant’s work
+
+Open **Site Admin → Site Agent → Audit log**. **My activity** shows the CMSMS username, agent connection, command, module, target and outcome. Open an entry to review the fields submitted, duration and any error code. **Copy link** requires the recipient to sign in and have access. **Copy summary** includes the username, so review it before sharing.
+
+**Log settings** starts at **Standard**, which includes target identifiers and field names. Choose **Basic** for command history alone. **Detailed** adds up to 2 KB per supported successful write. For example, an administrator could see that a page moved from parent 12 to 18, or that its body grew from 820 to 940 characters. The audit log keeps no page body. Detailed entries can contain titles and filenames, so review access before enabling this option.
+
+By default, SiteAgent records authenticated tool calls for 30 days. It excludes raw requests, responses, credentials and file contents. Existing connections show **MCP** until reconnected. See the [audit log guide](https://github.com/cmsmadesimple/module-site-agent/wiki/Audit-log) for filters, reviewer permissions and retention.
+
 ## Managing access
 
 | Tab | Who can use it | Purpose |
@@ -111,6 +119,8 @@ To edit a Design Manager template or global content block, read it with `templat
 | **My commands** | Users with **Use SiteAgent**, including administrators | Choose what your own assistant can do. |
 | **Group permissions** | CMSMS Administrators | Set the site-wide limit and customize each group's list. |
 | **Media settings** | CMSMS Administrators | Control public folders, extensions, upload limits and file operations. |
+| **Audit log** | Users with **Use SiteAgent** | Review personal tool calls. Administrators and users with **View All SiteAgent Activity** can also review all accounts. |
+| **Log settings** | CMSMS Administrators | Choose outcomes, detail level, retention period and page size. |
 
 **Upgrading from 0.6.2**  Your existing shared selection becomes the site-wide limit. Granting **Manage SiteAgent Commands** alone to another group no longer gives access to the administration tabs. In 0.6.2 itself, saving on **MCP commands** affects the whole site.
 

@@ -12,6 +12,8 @@ In CMSMS **Group Permissions**, grant **Use SiteAgent** to an active group. This
 | **My commands** | Everyone with **Use SiteAgent**, including administrators | Choose a smaller list for your own account. |
 | **Group permissions** | CMSMS Administrators | Set the site-wide maximum and choose which tools each group grants. |
 | **Media settings** | CMSMS Administrators | Choose public folders, extensions, upload limits, resizing, moves and deletion. |
+| **Audit log** | Users with **Use SiteAgent** | Review personal tool calls. Administrators and users with **View All SiteAgent Activity** can also review all accounts. |
+| **Log settings** | CMSMS Administrators | Choose outcomes, detail level, retention period and page size. |
 
 ### Give yourself a read-only assistant
 

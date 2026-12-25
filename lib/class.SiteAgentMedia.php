@@ -64,7 +64,7 @@ final class SiteAgentMedia
         }));
     }
 
-    public static function call($uid,$name,$args)
+    public static function call($uid,$name,$args,&$media=null)
     {
         if (!check_permission($uid,'Use FileManager Advanced') || !SiteAgentSelection::allows($uid,'tool/'.$name))
             throw new DomainException('Media tool unavailable');
@@ -110,7 +110,8 @@ final class SiteAgentMedia
                 $edge=$args['max_edge'] ?? null;
                 if ($area!=='images' && $edge!==null) throw new DomainException('Only images can be resized');
                 if ($area==='images' && $settings['edge']) $edge=min($edge ?? PHP_INT_MAX,$settings['edge']);
-                $result=self::upload($area,$path,$file,$bytes,$edge,$legacy);
+                $media=self::upload($area,$path,$file,$bytes,$edge,$legacy);
+                $result=$legacy ? ['url'=>$media['url']] : $media;
             } else {
                 $data=self::read($file);
                 $result=self::metadata($area,$path,$data);
@@ -133,6 +134,7 @@ final class SiteAgentMedia
                         @unlink($target);
                         throw new DomainException('Could not move file');
                     }
+                    $media=['path'=>$result['path']];
                     $result['path']=$destination;
                     $result['url']=self::url($area,$destination);
                     $path.=' to '.$destination;
@@ -383,7 +385,7 @@ final class SiteAgentMedia
                 throw new DomainException('Could not stage document');
             }
             if (!chmod($temp,0644) || !@link($temp,$file)) throw new DomainException('Filename unavailable or file write failed');
-            return $legacy ? ['url'=>$result['url']] : $result;
+            return $result;
         } finally {
             unlink($temp);
         }
