@@ -7,7 +7,7 @@ SiteAgentOAuthClients::install();
 $this->CreatePermission(SiteAgent::CONNECT);
 $this->CreatePermission(SiteAgent::MANAGE);
 
-// Switch on the default read-only commands. If discovery fails here the selection stays unset and an administrator chooses later.
+// Enable the default native tools and selected read-only built-ins. If discovery fails here the selection stays unset and an administrator chooses later.
 try {
     if ($this->GetPreference(SiteAgentSelection::PREF,'') === '') {
         $this->SetPreference(SiteAgentSelection::PREF,json_encode(SiteAgentSelection::defaults((int)get_userid(false))));

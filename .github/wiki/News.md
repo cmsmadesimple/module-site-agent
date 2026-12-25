@@ -9,7 +9,7 @@ The optional `News-2.51.15-siteagent.1.xml` companion for SiteAgent 0.6.0 is a f
 
 ## Give writers and publishers different roles
 
-News supplies its own commands. In **MCP commands**, select the individual commands your team needs.
+News supplies its own commands. Follow [[Security]] to make the required tools available to each team. For example, writers might need `news-create` and `news-edit` while the deletion tool stays off. News still checks the permissions below.
 
 | Task | News commands | CMSMS permissions |
 | --- | --- | --- |

@@ -7,11 +7,11 @@
 
 Start with CMS Made Simple 2.2.20 or newer. Back up your database and module directories before upgrading an existing site. Try the upgrade on a copy first.
 
-Open [SiteAgent releases](https://github.com/cmsmadesimple/module-site-agent/releases) and expand **Assets** for the version you want. For 0.6.0, use the following files.
+Open [SiteAgent releases](https://github.com/cmsmadesimple/module-site-agent/releases) and expand **Assets** for the version you want. Choose the SiteAgent XML matching that release. The optional companion XML files are on the [v0.6.0 release](https://github.com/cmsmadesimple/module-site-agent/releases/tag/v0.6.0). You can download them separately without installing an older SiteAgent.
 
 | File | When to use it |
 | --- | --- |
-| `SiteAgent-0.6.0.xml` | Install SiteAgent through Module Manager. This is enough for the core page tools. |
+| `SiteAgent-<version>.xml` | Install SiteAgent through Module Manager. This is enough for the core page tools. |
 | `News-2.51.15-siteagent.1.xml` | Optional build of the core News module with authenticated commands and the article URL fix. Check [[News]] before upgrading. |
 | `LISE-1.5.8-siteagent.1.xml` | LISE by **@jomorg**. Optional SiteAgent patch for instance commands and batch imports. |
 | `MAMS-1.2.3-siteagent.1.xml` | MAMS by **@jomorg**. Optional SiteAgent patch for protected pages and membership commands. Requires CMSMSExt 1.5.4 and SmartyExt 1.0 or newer. |
@@ -23,6 +23,10 @@ The SiteAgent ZIP and tar.gz are alternative distributions. GitHub's two **Sourc
 ## Set up a first account
 
 1. Open **Module Manager** in the CMSMS admin area. Upload the SiteAgent XML and complete installation or upgrade. Install any needed companion separately and check its status.
-2. In **Group Permissions**, grant **Use SiteAgent** to the group that will connect. Give **Manage SiteAgent Commands** only to the administrators choosing tools.
-3. In **Site Admin → Site Agent → MCP commands**, review the entire selection. Leave only `pages_list` selected for the first test and save. This changes the selection for everyone on the site.
-4. Follow [[Connection]] using an account with access to at least one page. Once the list works, review [[Security]] before adding tools.
+2. In CMSMS **Group Permissions**, give an active group **Use SiteAgent**. Make sure your test account belongs to it and can access at least one page.
+3. Open **Site Admin → Site Agent**. Ask an administrator to check that `pages_list` is available. If you have **My commands**, choose **Select none**, tick `pages_list` and click **Save my commands**. This affects only your account.
+4. Follow [[Connection]], then check the returned page list against CMSMS.
+
+**Using 0.6.2?** The **MCP commands** tab controls every account. Avoid clearing the shared list for a personal test. Use a development copy for a restricted first run.
+
+**Upgrading to the four-tab layout?** The saved site selection becomes the **Site-wide limit**. Groups and users inherit it until you customize their lists. Only CMSMS Administrators can edit **Group permissions** and **Media settings**. Review any users who previously managed these settings through **Manage SiteAgent Commands** alone. See [[Security]].

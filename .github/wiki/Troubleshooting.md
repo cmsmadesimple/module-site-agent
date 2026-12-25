@@ -5,8 +5,16 @@ Copy the exact HTTPS URL from **Connection**. Check from the machine or service 
 ## A tool is missing
 
 1. Confirm the module is installed, active and upgraded in Module Manager.
-2. Check **Site Admin → Site Agent → MCP commands**. Save the command selection, including the correct LISE instance if applicable.
-3. Refresh the assistant's tool list or reconnect. Check the connected CMSMS account and its permissions. A client refresh cannot install a missing module command.
+2. Check **My commands** under **Site Admin → Site Agent**. Saving an empty list disables all your tools. If a tool is absent from the checkboxes, ask an administrator to check the site-wide limit, your active groups, CMSMS permissions and the correct LISE instance. On 0.6.2, check the shared **MCP commands** list instead.
+3. Refresh the client's tool list. Reconnecting with the same account keeps its personal choices.
+
+## A group is missing or a restriction seems ineffective
+
+Only CMSMS Administrators see **Group permissions** and **Media settings** in the four-tab layout. The group selector lists active groups with **Use SiteAgent**. Administrators always start with the site list. Check other eligible groups because their permissions add together. See [[Security]].
+
+## Page creation rejects the alias
+
+If `pages_create` requires `alias` but the field is missing from its properties, the installed version may be affected by [issue #6](https://github.com/cmsmadesimple/module-site-agent/issues/6). Check the release notes for the fix and refresh the tool list after upgrading. Avoid granting full content management just to work around this error. With the fix, omit unavailable fields and supply an accessible parent. See [[Core]].
 
 ## A tool is listed but returns an error
 

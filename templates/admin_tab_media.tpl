@@ -16,8 +16,17 @@
 {/foreach}
 </fieldset>
 <div class="pageoverflow">
-  <p class="pagetext"><label for="sa-media-bytes">{$mod->Lang('media_bytes')|escape}</label></p>
-  <p class="pageinput"><input id="sa-media-bytes" type="number" name="{$actionid}media_bytes" min="1" max="2097152" value="{$media.bytes|escape}" required> {$mod->Lang('media_effective',$media_limit)|escape}</p>
+  <p class="pagetext"><label for="sa-media-size">{$mod->Lang('media_size')|escape}</label></p>
+  <p class="pageinput">
+    <input id="sa-media-size" type="number" name="{$actionid}media_size" min="0.000001" step="any"
+           max="{if $media_size.unit=='MB'}2{else}2048{/if}" value="{$media_size.value|escape}" required>
+    <select name="{$actionid}media_unit" aria-label="{$mod->Lang('media_unit')|escape}"
+            onchange="document.getElementById('sa-media-size').max = this.value === 'MB' ? 2 : 2048">
+      <option value="KB"{if $media_size.unit=='KB'} selected{/if}>KB</option>
+      <option value="MB"{if $media_size.unit=='MB'} selected{/if}>MB</option>
+    </select>
+    {$mod->Lang('media_effective',$media_limit)|escape}
+  </p>
 </div>
 <div class="pageoverflow">
   <p class="pagetext"><label for="sa-media-edge">{$mod->Lang('media_edge')|escape}</label></p>

@@ -4,7 +4,7 @@
 
 * [[Installation]]
 * [[Connection]]
-* [[Security]]
+* [[Permissions and security|Security]]
 
 **Content**
 

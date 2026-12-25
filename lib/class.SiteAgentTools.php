@@ -62,7 +62,7 @@ final class SiteAgentTools
 
     public function catalog()
     {
-        $saved=SiteAgentSelection::saved();
+        $saved=SiteAgentSelection::effective($this->uid);
         $this->cli=SiteAgentCli::entries($this->uid,$saved);
         $native=array_values(array_filter($this->available(),function ($tool) use ($saved) {
             return SiteAgentSelection::enabled('tool/'.$tool['name'],$saved);

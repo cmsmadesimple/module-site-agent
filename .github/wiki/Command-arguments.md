@@ -1,12 +1,14 @@
 # Command arguments and permissions
 
-Start with [[your first command|Developers]]. This page describes how SiteAgent 0.6.0 exposes a module command and what the module must enforce.
+Start with [[your first command|Developers]]. This page describes how SiteAgent exposes a module command and what the module must enforce.
 
 ## How discovery works
 
 SiteAgent asks active modules with the `clicommands` capability for `get_cli_commands($app)`. Return command objects derived from `CMSMS\CLI\GetOptExt\Command`. SiteAgent can construct these objects during discovery, including when someone opens a list of tools. Keep constructors free of writes and expensive queries. Do the work in `handle()`.
 
 Choose a unique, module-prefixed name such as `workshop-session-list`. Names must start with a lowercase letter, contain only lowercase letters, digits and hyphens, and fit in 64 characters. Reserved names and invalid commands are skipped. When two modules claim the same name, only the first provider is exposed. Check the CMSMS admin log for duplicate names.
+
+The command selection controls which tools reach a connected account. In the four-tab layout, SiteAgent checks the site limit, eligible group memberships and any saved personal list for discovery and direct calls. See [[Security]]. A successful check alone cannot authorize a specific record or a change of publication status. Enforce those rules in your module using the authenticated account ID.
 
 ## How arguments appear in MCP
 

@@ -1,3 +1,17 @@
+<h4>Version 0.7.0</h4>
+<ul>
+    <li>Media settings now let you enter the upload limit in KB or MB. Existing limits are preserved.</li>
+    <li>Choose tools for your own account in <strong>My commands</strong> without changing anyone else’s selection (<a href="https://github.com/cmsmadesimple/module-site-agent/issues/1">#1</a>). Save an empty list to disable all tools for yourself, or choose <strong>Follow group permissions</strong> to inherit again.</li>
+    <li>Existing site settings stay in place. Administrators can restrict each active group in <strong>Group permissions</strong>. The group and media tabs now require CMSMS Administrators membership. Personal choices can only narrow access. The same rules apply to tool lists, module command inventories and direct calls, including separate LISE instances.</li>
+    <li>Editors with Add Pages can use <code>pages_create</code> when the alias field is restricted (<a href="https://github.com/cmsmadesimple/module-site-agent/issues/6">#6</a>). SiteAgent lets CMSMS generate the alias when enabled and still checks the parent page. Page argument errors now identify missing and unknown fields.</li>
+</ul>
+<h4>Version 0.6.2</h4>
+<ul>
+    <li>SiteAgent now follows both <code>template:</code> and <code>cms_template:</code> when a Smarty page template extends a parent.</li>
+    <li><code>pages_edit</code> can save <code>body_html</code> when the parent defines the main content area. This fixes the <code>Unknown content block content_en</code> error (<a href="https://github.com/cmsmadesimple/module-site-agent/issues/3">#3</a>).</li>
+    <li><code>pages_read</code> and <code>pages_edit</code> now recognize inherited fields such as <code>meta_description</code> and <code>meta_keywords</code>. You can edit them individually without changing the page’s general metadata.</li>
+</ul>
+<p><strong>After upgrading</strong>, run <code>pages_read</code> again before editing an affected page. The newly visible fields change its revision token. No template changes are needed.</p>
 <h4>Version 0.6.1</h4>
 <ul>
     <li>Compatible MCP clients can now register their own OAuth callback URLs. This fixes the registration error in Claude on the web and lets new clients connect without waiting for a SiteAgent update.</li>

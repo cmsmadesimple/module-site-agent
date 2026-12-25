@@ -62,11 +62,13 @@ def admin_form():
     response = browser.get(admin,params=params)
     assert response.status_code==200, response.status_code
     fields = dict(re.findall(r'name="m1_(siteagent_nonce|media_revision)" value="([^"]+)"', response.text))
+    if 'name="m1_choose_group"' not in response.text:
+        assert 'No other groups have access yet.' in response.text
     assert len(fields)==2 and 'Media settings' in response.text, (fields.keys(),re.findall(r'name="([^"]*(?:nonce|revision))"',response.text),'Media settings' in response.text)
     return fields
 
 def save(**changes):
-    values = dict(admin_form(), media_complete='1', save_media='1',media_bytes='300000',media_edge='48')
+    values = dict(admin_form(), media_complete='1', save_media='1',media_size='292.969',media_unit='KB',media_edge='48')
     values['media_areas[]'] = list(formats)
     values['media_extensions[]'] = ['png','jpg','jpeg','webp'] + [ext for area in formats.values() for ext in area]
     values.update(changes)
@@ -95,7 +97,7 @@ formats = {
 }
 imports = site/'uploads/imports'
 existing = imports.exists()
-records = json.loads(manage('create'))
+records = json.loads(manage('create-admin'))
 saved = manage('selection-backup')
 settings = manage('media-settings-backup')
 try:
@@ -112,10 +114,17 @@ try:
     if '__c' not in query:
         query['__c'] = [re.search(r'[?&]__c=([a-zA-Z0-9]+)',browser.get(ROOT+'/admin/').text)[1]]
     params={'mact':'SiteAgent,m1_,defaultadmin,0','__c':query['__c'][0]}
-    assert 'Invalid or outdated settings' in save(media_bytes='0')
+    for size,unit in [('0','KB'),('-1','MB'),('2049','KB'),('2.01','MB'),('1','GB'),('oops','KB')]:
+        assert 'Invalid or outdated settings' in save(media_size=size, media_unit=unit)
+    for size,unit,expected in [('2','MB',2097152),('1.5','MB',1572864),('0.0205','KB',21),('292.9688','KB',300000),('512','KB',524288)]:
+        response = save(media_size=size, media_unit=unit)
+        assert 'Media settings saved.' in response
+        assert 'name="m1_media_size"' in response and f'value="{size}" required' in response
+        assert f'<option value="{unit}" selected>' in response
+        assert json.loads(json.loads(manage('media-settings-backup')))['bytes'] == expected
     revision = admin_form()['media_revision']
     assert 'Media settings saved.' in save()
-    assert 'Invalid or outdated settings' in save(media_revision=revision,media_bytes='111')
+    assert 'Invalid or outdated settings' in save(media_revision=revision,media_size='111')
     assert 'Invalid or outdated settings' in save(**{'media_extensions[]':['php']})
     assert 'Invalid or outdated settings' in save(**{'media_areas[]':['../other']})
     assert 'media_delete' not in {t['name'] for t in rpc('tools/list',{})['tools']}

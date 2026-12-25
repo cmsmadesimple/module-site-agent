@@ -7,7 +7,9 @@ Connect an AI assistant to your CMS Made Simple site. You can start by asking wh
 >
 > The optional News, LISE and MAMS packages distributed with SiteAgent contain **experimental third-party patches**. These patches do **not** come from the modules’ official developers. **Use at your own risk!**
 
-**New here?** Follow [[Installation]], then [[Connection]]. For the first session, enable only `pages_list` and try this request.
+**New here?** Follow [[Installation]], then [[Connection]]. With **My commands**, you can limit your own assistant. In 0.6.2, **MCP commands** changes access for the entire site. Check [[Security]] before saving.
+
+For a first test, use an account that can list pages and try this request.
 
 > List the pages I can access in site order. Include their IDs and titles. Make no changes.
 
@@ -17,7 +19,7 @@ Connect an AI assistant to your CMS Made Simple site. You can start by asking wh
 | --- | --- |
 | [[Installation]] | Choose the right XML, install SiteAgent and set up a first account. |
 | [[Connection]] | Connect over OAuth, check the tools your assistant sees and disconnect. |
-| [[Security]] | Choose who can connect, which commands are available and what needs extra care. |
+| [[Security]] | Choose personal tools, set group permissions and check the site-wide limit. |
 
 ## Working with content
 
@@ -25,7 +27,7 @@ Connect an AI assistant to your CMS Made Simple site. You can start by asking wh
 | --- | --- |
 | [[Core]] | Review pages, create drafts and update text without losing forms or other content blocks. |
 | [[News]] | Choose the News companion, set permissions and publish drafts with working URLs. |
-| [[Media]] | Upload images and public documents, check links and manage files. |
+| [[Media]] | Choose upload limits, upload public images or documents and check the returned links. |
 | [[Templates]] | Tell a page's template assignment from an edit to a shared template. |
 
 ## Optional modules
@@ -48,4 +50,4 @@ Connect an AI assistant to your CMS Made Simple site. You can start by asking wh
 
 - [[Troubleshooting]] covers missing tools, expired access and rejected changes.
 - [Command reference](https://github.com/cmsmadesimple/module-site-agent/blob/main/docs/commands.md) lists built-in tools, arguments and the authentication contract for developers.
-- [Release downloads](https://github.com/cmsmadesimple/module-site-agent/releases) include the SiteAgent installer. This guide covers 0.6.0. Use the companion builds from the same release if you need the features described here.
+- [Release downloads](https://github.com/cmsmadesimple/module-site-agent/releases) include the SiteAgent installer. See [[Installation]] for the separate [experimental companion downloads](https://github.com/cmsmadesimple/module-site-agent/releases/tag/v0.6.0).

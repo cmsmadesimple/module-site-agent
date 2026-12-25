@@ -151,12 +151,14 @@ final class SiteAgentCli
         return ['type'=>'object','properties'=>(object)$properties,'required'=>$required,'additionalProperties'=>false];
     }
 
-    public static function entries($uid,$saved)
+    public static function entries($uid,$saved,$objects=null)
     {
         $entries=[];
         if (!$saved || !array_filter($saved,function($key){return strpos($key,'run/')===0;})) return [];
-        $objects=[];
-        SiteAgentCommandCatalog::read($objects,$uid);
+        if ($objects===null) {
+            $objects=[];
+            SiteAgentCommandCatalog::read($objects,$uid);
+        }
         $builtins=self::builtins();
         foreach ($objects as $module=>$commands) {
             foreach ($commands as $name=>$cmd) {
@@ -314,11 +316,11 @@ final class SiteAgentCli
         return self::invoke($uid,$name,$cmd,$args,$props);
     }
 
-    /** Runs a command discovered in a sibling module. The administrator's selection is the gate, checked again here. */
+    /** Runs a command discovered in a sibling module. Recheck the site and account selections here. */
     private static function runDiscovered($uid,$name,$entry,$args)
     {
         $key=$entry['key'] ?? null;
-        if (!is_string($key) || $key!=='run/'.$entry['module'].'/'.$name || !SiteAgentSelection::allows($key)) {
+        if (!is_string($key) || $key!=='run/'.$entry['module'].'/'.$name || !SiteAgentSelection::allows($uid,$key)) {
             throw new SiteAgentToolError('TOOL_UNAVAILABLE','Tool unavailable or permission denied');
         }
         $cmd=$entry['command'] ?? null;
