@@ -5,6 +5,8 @@ MAMS was written by **@jomorg**.
 > [!WARNING]
 > The optional MAMS package distributed with SiteAgent contains **experimental third-party patches**. These patches do **not** come from the official MAMS developer. **Use at your own risk!**
 
+[Download MAMS-1.2.3-siteagent.1.xml](https://raw.githubusercontent.com/wiki/cmsmadesimple/module-site-agent/downloads/MAMS-1.2.3-siteagent.1.xml) · [[Installation and upgrade notes|Installation]]
+
 A MAMS protected page appears in the CMSMS page tree. Its access rules decide which visitors can open it. The CMSMS groups in [[SiteAgent's Group permissions tab|Security]] control what the assistant can do. Changing that selection does not change which MAMS members can view a protected page.
 
 Use the compatible MAMS build in [[Installation]]. Enable `pages_list`, `pages_read` and, when ready, `pages_edit`. You can leave membership commands disabled for this task.

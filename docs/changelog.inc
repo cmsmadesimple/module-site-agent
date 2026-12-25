@@ -1,5 +1,6 @@
 <h4>Version 0.8.0</h4>
 <ul>
+    <li>Detect MariaDB and MySQL dump clients in standard installation directories, including <code>/usr/local/bin</code>. Administrators can select and test the client in Database settings (<a href="https://github.com/cmsmadesimple/module-site-agent/issues/5">#5</a>).</li>
     <li>Updated the Site Agent menu, module icon and connection approval screen with a bracketed sparkle.</li>
     <li>Removed <code>module_commands</code>. Use the standard MCP tool list for enabled commands and <code>module-list</code> for installed versions.</li>
     <li>Review authenticated tool calls in <strong>Audit log</strong> (<a href="https://github.com/cmsmadesimple/module-site-agent/issues/2">#2</a>). Filter by account, date, module, command, agent connection or outcome. Open an entry to copy a summary or a permission-checked link.</li>

@@ -16,6 +16,7 @@
 
 **Optional modules**
 
+* [[Module directory|Module-directory]]
 * [[LISE]]
 * [[MAMS]]
 
@@ -28,4 +29,4 @@
 **Help**
 
 * [[Troubleshooting]]
-* [Downloads](https://github.com/cmsmadesimple/module-site-agent/releases)
+* [SiteAgent releases](https://github.com/cmsmadesimple/module-site-agent/releases)
