@@ -4,7 +4,7 @@
 
 The optional News, LISE and MAMS packages contain experimental third-party patches. The official module developers did not provide these patches. **Use at your own risk!**
 
-[SiteAgent Wiki on GitHub](https://github.com/cmsmadesimple/module-site-agent/wiki)
+[Installation](https://github.com/cmsmadesimple/module-site-agent/wiki/Installation) · [Connection](https://github.com/cmsmadesimple/module-site-agent/wiki/Connection) · [SiteAgent Wiki](https://github.com/cmsmadesimple/module-site-agent/wiki)
 
 This list shows every native tool and every CMSCLI built-in command that SiteAgent can offer. Administrators set the site-wide limit and customize each active group in **Group permissions**. Users receive the combined commands of their groups with Use SiteAgent, within that limit. Users can narrow their own list under **My commands**. Administrators start with the full site list and can also narrow it for themselves. Accounts without personal selections follow their groups. A saved empty list disables every tool for that account. Commands from other installed modules are discovered at runtime and are not listed here.
 

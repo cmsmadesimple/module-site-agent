@@ -4,7 +4,7 @@
 
 The optional News, LISE and MAMS packages contain experimental third-party patches. The official module developers did not provide these patches. **Use at your own risk!**
 
-[SiteAgent Wiki on GitHub](https://github.com/cmsmadesimple/module-site-agent/wiki)
+[Installation](https://github.com/cmsmadesimple/module-site-agent/wiki/Installation) · [Connection](https://github.com/cmsmadesimple/module-site-agent/wiki/Connection) · [SiteAgent Wiki](https://github.com/cmsmadesimple/module-site-agent/wiki)
 
 Ask your AI assistant what’s on your CMS Made Simple site. With SiteAgent you can list pages, read a draft, or ask for a new page that stays out of the menu while you review it. You choose which tools the assistant can use on your site.
 
