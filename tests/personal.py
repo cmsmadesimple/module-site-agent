@@ -22,9 +22,9 @@ SITE = ['tool/pages_list', 'tool/pages_read', 'tool/pages_create', 'tool/module_
 
 
 class Account:
-    def __init__(self):
+    def __init__(self, admin=False):
         self.name = 'sa_test_' + secrets.token_hex(6)
-        self.records = json.loads(self.fixture('create'))
+        self.records = json.loads(self.fixture('create-admin' if admin else 'create'))
 
     def fixture(self, action, data=None):
         return subprocess.check_output(['php8.3', Path(__file__).with_name('fixture.php'), action, self.name],
@@ -84,10 +84,74 @@ class Account:
         return result['structuredContent']['error'] if denied else result['structuredContent']['result']['value']
 
 
-def check(a, b):
+def group_form(admin, gid):
+    picker = admin.form('choose_group')
+    assert picker.select_one(f'option[value="{gid}"]')
+    nonce = picker.select_one('input[name=m1_siteagent_nonce]')['value']
+    response = admin.session.post(ADMIN, params=admin.params, timeout=15,
+        data=dict(m1_siteagent_nonce=nonce, m1_policy_group=gid, m1_choose_group='1'))
+    response.raise_for_status()
+    form = BeautifulSoup(response.content, 'html.parser').select_one('input[name=m1_save_commands]').find_parent('form')
+    assert form.select_one('input[name=m1_policy_group]')['value'] == str(gid)
+    return form
+
+
+def check_groups(admin, editor):
+    gid = editor.records['group']
+    assert admin.admin().select_one('input[name=m1_save_media]')
+    assert not admin.form('choose_group').select_one('option[value="1"]')
+    assert not editor.admin().select('input[name=m1_save_media], input[name=m1_choose_group]')
+    original = editor.tools()
+    policy = editor.fixture('selection-backup')
+    stale = editor.form()
+    selected = ['tool/pages_list', 'tool/module_commands', ARTICLE_KEY]
+    assert 'Group commands saved.' in admin.save(selected, 'save_commands', form=group_form(admin, gid))
+    assert set(editor.tools()) == {'pages_list', 'module_commands', ARTICLES}
+    assert set(editor.call('module_commands')['modules']) == {'LISETestArticles'}
+    editor.call(PRODUCTS, denied=True)
+    editor.call('pages_create', denied=True)
+    editor.save([], form=stale)
+    assert 'pages_list' in editor.tools()
+    assert {i['value'] for i in editor.form().select('input[checked]')} == set(selected)
+    editor.save(['tool/pages_create'])
+    assert 'pages_list' in editor.tools()
+    forged = editor.form()
+    forged.select_one('input[name=m1_selection_revision]')['name'] = 'm1_policy_group'
+    forged.select_one('input[name=m1_policy_group]')['value'] = str(gid)
+    editor.save([], 'save_commands', form=forged)
+    assert 'pages_list' in editor.tools()
+    admin.save(['tool/pages_delete'], 'save_commands', form=group_form(admin, gid))
+    assert set(editor.tools()) == {'pages_list', 'module_commands', ARTICLES}
+    admin.save([], 'save_commands', form=group_form(admin, admin.records['group']))
+    assert 'pages_create' in admin.tools()
+    admin.save(['tool/pages_read'])
+    assert set(admin.tools()) == {'pages_read'} and 'pages_list' in editor.tools()
+    admin.save([], 'inherit_commands')
+    editor.save(['tool/pages_list'])
+    admin.save([], 'save_commands', form=group_form(admin, gid))
+    assert not editor.tools()
+    second = int(editor.fixture('second-group'))
+    assert set(editor.tools()) == {'pages_list'}  # Personal list still applies to an inheriting group.
+    admin.save(['tool/pages_read'], 'save_commands', form=group_form(admin, second))
+    assert not editor.tools()
+    editor.save([], 'inherit_commands')
+    assert set(editor.tools()) == {'pages_read'}
+    admin.save(['tool/pages_list'], 'save_commands', form=group_form(admin, gid))
+    assert set(editor.tools()) == {'pages_list', 'pages_read'}
+    editor.fixture('deactivate-second')
+    assert set(editor.tools()) == {'pages_list'}
+    admin.save([], 'inherit_group', form=group_form(admin, gid))
+    assert editor.tools() == original and editor.fixture('selection-backup') == policy
+    print('Group scope, administrator isolation, group union, inactive group, inheritance and direct calls passed.', flush=True)
+
+
+def check(a, b, admin):
     for user in (a, b):
         user.fixture('personal-grant')
         user.connect()
+    assert not a.admin().select('input[name=m1_save_commands],input[name=m1_save_media]')
+    admin.connect()
+    check_groups(admin, b)
     assert a.tools() == b.tools()
     site_before = a.fixture('selection-backup')
     schema = b.tools()['pages_create']
@@ -130,7 +194,7 @@ def check(a, b):
     assert set(b.tools()) == expected
     assert b.fixture('selection-backup') == site_before
     stale = b.form()
-    a.save([k for k in SITE if k != 'run/CMSCLI/site-info'], button='save_commands')
+    admin.save([k for k in SITE if k != 'run/CMSCLI/site-info'], button='save_commands')
     assert 'site-info' not in b.tools()
     b.call('site-info', denied=True)
     b.save([], form=stale)
@@ -148,7 +212,7 @@ def check(a, b):
     assert 'pages_list' in b.tools() and 'pages_create' not in b.tools()
     assert set(a.tools()) == {'pages_list'}
     a.fixture('media-grant')
-    a.save(SITE + ['tool/media_list'], button='save_commands')
+    admin.save(SITE + ['tool/media_list'], button='save_commands')
     assert set(a.tools()) == {'pages_list'}
     a.call('media_list', denied=True)
     assert 'site-info' in b.tools()
@@ -166,7 +230,11 @@ try:
         original = first.fixture('selection-backup')
         try:
             first.fixture('selection-restore', json.dumps(json.dumps(SITE)))
-            check(first, second)
+            administrator = Account(admin=True)
+            try:
+                check(first, second, administrator)
+            finally:
+                administrator.fixture('cleanup')
         finally:
             first.fixture('selection-restore', original)
             assert first.fixture('selection-backup') == original

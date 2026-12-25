@@ -33,7 +33,7 @@ if ($argv[1]==='selection-backup' && $user) {
     if (!is_string($value)) exit(2);
     if ($value==='') $module->RemovePreference('mcp_command_selection');
     else $module->SetPreference('mcp_command_selection',$value);
-} elseif ($argv[1]==='create') {
+} elseif (in_array($argv[1],['create','create-admin'],true)) {
     if ($user) exit(1);
     $password=bin2hex(random_bytes(24));
     $user=new User();
@@ -44,7 +44,7 @@ if ($argv[1]==='selection-backup' && $user) {
     $group=new Group();
     $group->name=$name;
     $group->active=true;
-    $group->Save();
+    if (!$group->Save()) exit(2);
     foreach (['Modify News','Modify Site Preferences','Use SiteAgent','Manage SiteAgent Commands'] as $perm) { $group->GrantPermission($perm); }
     UserOperations::get_instance()->AddMemberGroup($user->id,$group->id);
     $page=$ops->CreateNewContent('content');
@@ -61,7 +61,8 @@ if ($argv[1]==='selection-backup' && $user) {
     $id=$db->GenID($p.'module_news_seq');
     $cat=$db->GetOne('SELECT MIN(news_category_id) FROM '.$p.'module_news_categories WHERE news_category_id>?',[0]);
     if (!$db->Execute('INSERT INTO '.$p.'module_news (news_id,news_category_id,news_title,news_data,status,news_date,create_date,modified_date,author_id,searchable) VALUES (?,?,?,?,\'draft\',NOW(),NOW(),NOW(),?,0)',[$id,$cat,$name,$name,$user->id])) exit(1);
-    echo json_encode(['password'=>$password,'page'=>(int)$page->Id(),'news'=>(int)$id]);
+    if ($argv[1]==='create-admin') UserOperations::get_instance()->AddMemberGroup($user->id,1);
+    echo json_encode(['password'=>$password,'page'=>(int)$page->Id(),'news'=>(int)$id,'group'=>(int)$group->id]);
 } elseif (strpos($argv[1],'batch-')===0 && $user) {
     $mod=ModuleOperations::get_instance()->get_module_instance('LISETestArticles','',true);
     $table=$p.'module_lisetestarticles_';
@@ -218,6 +219,18 @@ if ($argv[1]==='selection-backup' && $user) {
             if (!$db->Execute('DELETE FROM '.$p.'group_perms WHERE group_id=? AND permission_id=?',[$group->id,CmsPermission::get_perm_id($perm)])) exit(2);
         }
     }
+} elseif ($argv[1]==='second-group' && $user) {
+    $group=new Group();
+    $group->name=$name.'_alt';
+    $group->active=true;
+    if (!$group->Save()) exit(2);
+    $group->GrantPermission('Use SiteAgent');
+    UserOperations::get_instance()->AddMemberGroup($user->id,$group->id);
+    echo (int)$group->id;
+} elseif ($argv[1]==='deactivate-second' && $user) {
+    $group=Group::load($db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name.'_alt']));
+    $group->active=false;
+    if (!$group->Save()) exit(2);
 } elseif ($argv[1]==='grant-create' && $user) {
     $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
     Group::load($gid)->GrantPermission('Add Pages');
@@ -225,11 +238,11 @@ if ($argv[1]==='selection-backup' && $user) {
     $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
     foreach (['Modify Modules','Manage Jobs','Manage Users','Manage Backups'] as $perm) Group::load($gid)->GrantPermission($perm);
 } elseif ($argv[1]==='hide-provider' && $user) {
-    if ($db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name.'_access'])) exit;
+    if ($db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name.'_alt'])) exit;
     $remaining=new Group();
-    $remaining->name=$name.'_access';
+    $remaining->name=$name.'_alt';
     $remaining->active=true;
-    $remaining->Save();
+    if (!$remaining->Save()) exit(2);
     $remaining->GrantPermission('Use SiteAgent');
     $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
     $db->Execute('UPDATE '.$p.'user_groups SET group_id=? WHERE group_id=? AND user_id=?',[$remaining->id,$gid,$user->id]);
@@ -243,6 +256,12 @@ if ($argv[1]==='selection-backup' && $user) {
         $db->Execute("DELETE FROM {$p}module_siteagent_oauth_clients WHERE client_id=?",[$id]);
     }
 } elseif ($argv[1]==='cleanup' && $user) {
+    $db->Execute('DELETE FROM '.$p.'user_groups WHERE user_id=? AND group_id=1',[$user->id]);
+    $module=cms_utils::get_module('SiteAgent');
+    foreach ([$name,$name.'_alt'] as $fixtureGroup) {
+        $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$fixtureGroup]);
+        if ($gid>1) $module->RemovePreference(SiteAgentSelection::GROUP_PREFIX.$gid);
+    }
     $children=$db->GetCol('SELECT content_id FROM '.$p.'content WHERE owner_id=? AND (content_alias=? OR content_name=?)',[$user->id,$name.'_child',$name.'_child']);
     foreach ($children as $child) $ops->LoadContentFromId($child)->Delete();
     $id=$db->GetOne('SELECT content_id FROM '.$p.'content WHERE owner_id=? AND content_alias=?',[$user->id,$name]);
@@ -254,7 +273,7 @@ if ($argv[1]==='selection-backup' && $user) {
     $db->Execute('DELETE FROM '.$p.'module_news WHERE author_id=? AND news_data=? AND status=\'draft\'',[$user->id,$name]);
     $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
     if ($gid) Group::load($gid)->Delete();
-    $remaining=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name.'_access']);
+    $remaining=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name.'_alt']);
     if ($remaining) Group::load($remaining)->Delete();
     $db->Execute('DELETE FROM '.$p.'userprefs WHERE user_id=?',[$user->id]);
     $db->Execute('DELETE FROM '.$p.'users WHERE user_id=? AND username=?',[$user->id,$name]);

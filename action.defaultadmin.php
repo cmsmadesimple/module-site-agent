@@ -3,34 +3,41 @@
 # See LICENSE for full license information.
 #--------------------------------------------------
 if (!defined('CMS_VERSION')) exit;
-if (!$this->CheckPermission(SiteAgent::CONNECT) && !$this->CheckPermission(SiteAgent::MANAGE)) {
-    echo '<p>'.htmlspecialchars($this->Lang('error_no_permission'),ENT_QUOTES).'</p>';
-    return;
-}
 if (empty($GLOBALS['CMS_ADMIN_PAGE']) || !get_userid()) return;
 $uid = (int)get_userid();
 header('Cache-Control: no-store');
-$pending = SiteAgentOAuth::pending();
-$manage = $this->CheckPermission(SiteAgent::MANAGE);
-$connect = $this->CheckPermission(SiteAgent::CONNECT);
-if (!$connect && (!$manage || $pending)) {
+$memberships = SiteAgentSelection::accessGroups($uid);
+if (!$this->CheckPermission(SiteAgent::CONNECT) || !$memberships) {
     echo '<p>'.htmlspecialchars($this->Lang('need_connect_permission'),ENT_QUOTES).'</p>';
     return;
 }
+$pending = SiteAgentOAuth::pending();
+$manage = isset($memberships[1]) && $this->CheckPermission(SiteAgent::MANAGE);
+$policyGroups = $manage ? SiteAgentSelection::accessGroups() : [];
+unset($policyGroups[1]);
+natcasesort($policyGroups);
+$gid = filter_var($params['policy_group'] ?? '0',FILTER_VALIDATE_INT);
+if ($gid!==0 && !isset($policyGroups[$gid])) {
+    $this->SetError($this->Lang('selection_stale'));
+    $this->RedirectToAdminTab($manage ? 'commands' : 'personal');
+}
+$groupSelection = $gid ? SiteAgentSelection::groupSelection($gid) : null;
 $saved = SiteAgentSelection::saved();
-$personal = $connect ? SiteAgentSelection::personal($uid) : null;
+$limit = SiteAgentSelection::groupLimit($memberships,$saved);
+$personal = SiteAgentSelection::personal($uid);
 $siteRows = $myRows = $keys = $myKeys = [];
 $addRow = static function ($group,$key,$label,$readonly,$destructive,$eligible) use (
-    &$siteRows,&$myRows,&$keys,&$myKeys,$manage,$connect,$saved,$personal
+    &$siteRows,&$myRows,&$keys,&$myKeys,$manage,$saved,$limit,$personal,$gid,$groupSelection
 ) {
     $enabled = SiteAgentSelection::enabled($key,$saved);
     $row = ['key'=>$key,'name'=>$label,'readonly'=>$readonly,'destructive'=>$destructive,
         'default'=>SiteAgentSelection::isDefault($key),'checked'=>$enabled];
-    if ($manage) {
+    if ($manage && (!$gid || $enabled)) {
+        if ($gid) $row['checked']=$groupSelection===null || in_array($key,$groupSelection,true);
         $siteRows[$group][]=$row;
         $keys[]=$key;
     }
-    if ($connect && $enabled && $eligible) {
+    if ($eligible && SiteAgentSelection::enabled($key,$limit)) {
         $row['checked']=$personal===null || in_array($key,$personal,true);
         $myRows[$group][]=$row;
         $myKeys[]=$key;
@@ -48,7 +55,7 @@ if (!$pending) {
         $objects=[];
         $inventory=SiteAgentCommandCatalog::read($objects,$uid);
         // Use the MCP permission checks, before applying personal choices, so users can re-enable tools.
-        $eligible=$connect ? SiteAgentCli::entries($uid,$saved,$objects) : [];
+        $eligible=SiteAgentCli::entries($uid,$limit,$objects);
         foreach ($inventory['modules'] as $module=>$commands) {
             foreach ($commands as $cmd) {
                 if (empty($cmd['exposed'])) continue;
@@ -65,8 +72,8 @@ if (!$pending) {
     ksort($siteRows,SORT_NATURAL|SORT_FLAG_CASE);
     ksort($myRows,SORT_NATURAL|SORT_FLAG_CASE);
 }
-$revision=hash('sha256',serialize(['site',$uid,$saved,$keys]));
-$myRevision=hash('sha256',serialize(['personal',$uid,$saved,$personal,$myKeys]));
+$revision=hash('sha256',serialize(['policy',$uid,$gid,$policyGroups[$gid] ?? null,$groupSelection,$saved,$keys]));
+$myRevision=hash('sha256',serialize(['personal',$uid,$limit,$personal,$myKeys]));
 // Form fields carry the action id prefix, so they arrive in $params. The one-time nonce stays as a second check.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $_SESSION['siteagent_nonce']) &&
     hash_equals($_SESSION['siteagent_nonce'], (string)$params['siteagent_nonce'])) {
@@ -95,7 +102,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $
             return;
         }
     }
-    if ($manage && isset($params['save_media'])) {
+    if ($manage && !$pending && isset($params['choose_group'])) {
+        $this->RedirectToAdminTab('commands',['policy_group'=>$gid]);
+    }
+    if ($manage && !$pending && isset($params['save_media'])) {
         if (SiteAgentMediaSettings::save($this,$params)) {
             $this->SetMessage($this->Lang('media_saved'));
             audit(0,'SiteAgent','Media settings updated by CMSMS user '.(int)$uid);
@@ -105,7 +115,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $
         $this->RedirectToAdminTab('media');
     }
     $mine=isset($params['save_personal']) || isset($params['inherit_commands']);
-    if (!$pending && ($mine ? $connect : ($manage && isset($params['save_commands'])))) {
+    $policy=$manage && isset($params['policy_group']) &&
+        (isset($params['save_commands']) || ($gid && isset($params['inherit_group'])));
+    if (!$pending && ($mine || $policy)) {
         $posted=$params['commands'] ?? [];
         $allowed=$mine ? $myKeys : $keys;
         if (!is_array($posted) || array_filter($posted,static function ($v) { return !is_string($v); }) ||
@@ -121,6 +133,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $
                 cms_userprefs::set_for_user($uid,SiteAgentSelection::PERSONAL,$value);
                 $this->SetMessage($this->Lang('personal_saved'));
             }
+        } elseif ($gid) {
+            $pref=SiteAgentSelection::GROUP_PREFIX.$gid;
+            if (isset($params['inherit_group'])) {
+                $this->RemovePreference($pref);
+                $this->SetMessage($this->Lang('group_reset'));
+            } else {
+                $this->SetPreference($pref,json_encode(array_values(array_intersect($keys,$posted))));
+                $this->SetMessage($this->Lang('group_saved'));
+            }
+            audit(0,'SiteAgent','Group '.$gid.' command settings updated by CMSMS user '.$uid);
         } else {
             // Preserve site choices the current manager cannot see.
             $chosen=array_values(array_intersect($keys,$posted));
@@ -128,7 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $
             $this->SetPreference(SiteAgentSelection::PREF,json_encode($saved));
             $this->SetMessage($this->Lang('selection_saved'));
         }
-        $this->RedirectToAdminTab($mine ? 'personal' : 'commands');
+        $this->RedirectToAdminTab($mine ? 'personal' : 'commands',$mine ? [] : ['policy_group'=>$gid]);
     } elseif (isset($params['disconnect'])) {
         cms_userprefs::remove_for_user($uid,'siteagent_grant');
         cms_userprefs::remove_for_user($uid,'siteagent_oauth_code');
@@ -140,15 +162,19 @@ $_SESSION['siteagent_nonce'] = bin2hex(random_bytes(24));
 $url = rtrim(cmsms()->GetConfig()['root_url'],'/').'/siteagent/mcp';
 $smarty=cmsms()->GetSmarty();
 $tpl=$smarty->CreateTemplate($this->GetTemplateResource('defaultadmin.tpl'),null,null,$smarty);
-$tpl->assign(['mod'=>$this,'actionid'=>$id,'manage'=>$manage,'connect'=>$connect,
+$tpl->assign(['mod'=>$this,'actionid'=>$id,'manage'=>$manage,
+    'policy_groups'=>$policyGroups,'policy_group'=>$gid,'group_inherits'=>$groupSelection===null,
     'site_rows'=>$siteRows,'site_revision'=>$revision,'my_rows'=>$myRows,'my_revision'=>$myRevision,
     'inheriting'=>$personal===null,
     'nonce'=>$_SESSION['siteagent_nonce'],'endpoint'=>$url]);
 if ($manage) {
     $areas=SiteAgentMediaSettings::AREAS;
-    $tpl->assign(['media'=>SiteAgentMediaSettings::get(),'media_areas'=>$areas,
+    $media=SiteAgentMediaSettings::get();
+    $limit=SiteAgentMediaSettings::displaySize(SiteAgentMediaSettings::limit());
+    $tpl->assign(['media'=>$media,'media_areas'=>$areas,
+        'media_size'=>SiteAgentMediaSettings::displaySize($media['bytes']),
         'media_extensions'=>array_unique(array_merge(...array_values($areas))),
-        'media_revision'=>SiteAgentMediaSettings::revision(),'media_limit'=>SiteAgentMediaSettings::limit()]);
+        'media_revision'=>SiteAgentMediaSettings::revision(),'media_limit'=>$limit['value'].' '.$limit['unit']]);
 }
 $tpl->assign(['oauth_redirect'=>$pending['redirect_uri'] ?? '', 'oauth_digest'=>hash('sha256',json_encode($pending))]);
 if ($pending) {

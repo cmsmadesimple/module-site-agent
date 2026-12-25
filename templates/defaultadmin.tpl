@@ -11,7 +11,7 @@
 </style>
 {$mod->StartTabHeaders()}
 {$mod->SetTabHeader('connection',$mod->Lang('tab_connection'))}
-{if $connect}{$mod->SetTabHeader('personal',$mod->Lang('tab_personal'))}{/if}
+{$mod->SetTabHeader('personal',$mod->Lang('tab_personal'))}
 {if $manage}{$mod->SetTabHeader('commands',$mod->Lang('tab_commands'))}
 {$mod->SetTabHeader('media',$mod->Lang('tab_media'))}{/if}
 {$mod->EndTabHeaders()}
@@ -19,11 +19,9 @@
 {$mod->StartTab('connection')}
 {include file='module_file_tpl:SiteAgent;admin_tab_connection.tpl'}
 {$mod->EndTab()}
-{if $connect}
 {$mod->StartTab('personal')}
 {include file='module_file_tpl:SiteAgent;admin_tab_commands.tpl' mine=true groups=$my_rows revision=$my_revision}
 {$mod->EndTab()}
-{/if}
 {if $manage}
 {$mod->StartTab('commands')}
 {include file='module_file_tpl:SiteAgent;admin_tab_commands.tpl' mine=false groups=$site_rows revision=$site_revision}
