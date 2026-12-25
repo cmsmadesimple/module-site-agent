@@ -1,12 +1,7 @@
 name: Publish SiteAgent Wiki
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/wiki/*.md'
-  # GitHub initializes the Wiki when a maintainer creates Home in the UI.
-  gollum:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -19,18 +14,45 @@ concurrency:
 jobs:
   publish:
     if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name != 'gollum' ||
-       (github.event.pages[0].action == 'created' && github.event.pages[0].page_name == 'Home'))
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Publish Markdown pages and sidebar
+      - name: Select the latest published release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a stable SiteAgent release tag."
+            exit 1
+          fi
+
+          # Manual runs restore the published guides. Older reruns must not roll them back.
+          ref="refs/tags/$tag"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            if [[ "$GITHUB_REF" != "$ref" ]]; then
+              echo "Skipping $GITHUB_REF_NAME because the latest release is $tag."
+              exit 0
+            fi
+            ref="$GITHUB_SHA"
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.release.outputs.ref != ''
+        with:
+          ref: ${{ steps.release.outputs.ref }}
+          persist-credentials: false
+
+      - name: Publish Markdown pages and sidebar
+        if: steps.release.outputs.ref != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
           gh auth setup-git
@@ -40,9 +62,10 @@ jobs:
           cp --remove-destination -- .github/wiki/*.md "$wiki/"
           git -C "$wiki" add -- '*.md'
           if git -C "$wiki" diff --cached --quiet; then
+            echo "Wiki already matches $RELEASE_TAG."
             exit 0
           fi
           git -C "$wiki" -c user.name='github-actions[bot]' \
             -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m "Sync SiteAgent documentation from $(git rev-parse --short HEAD)"
+            commit -m "Sync SiteAgent documentation for $RELEASE_TAG"
           git -C "$wiki" push origin HEAD

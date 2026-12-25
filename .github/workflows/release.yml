@@ -87,3 +87,8 @@ jobs:
           if jq -e '.isDraft' "$release"; then
             gh release edit "$tag" --draft=false
           fi
+
+  publish-wiki:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    uses: ./.github/workflows/wiki.yml
