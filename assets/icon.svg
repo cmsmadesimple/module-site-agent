@@ -2,5 +2,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
   <rect width="120" height="120" rx="26" fill="#4b3fb0"/>
   <path d="M40 30H30V90H40M80 30H90V90H80" fill="none" stroke="#ffffff" stroke-width="7"/>
-  <polygon points="50,40 50,80 82,60" fill="#8ee6c3"/>
+  <path d="M60 34C65 50 69 55 84 60C69 65 65 70 60 86C55 70 51 65 36 60C51 55 55 50 60 34Z" fill="#8ee6c3"/>
 </svg>
