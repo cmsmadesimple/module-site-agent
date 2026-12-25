@@ -5,7 +5,7 @@ Use the read-only [[Workshop example|Developers]] on a development site. Keep re
 ## Prepare two accounts
 
 - Give both accounts **Use SiteAgent**. Give only the first account **View Workshop**. Check inherited group permissions and avoid administrator accounts for this test.
-- Have an administrator enable `workshop-info` for both accounts under [[the applicable command settings|Security]]. If either uses a personal list, include the tool there. Enable `module_commands` too if testing the inventory.
+- Have an administrator enable `workshop-info` for both accounts under [[the applicable command settings|Security]]. If either uses a personal list, include the tool there.
 - Connect the first account using [[Connection]]. Use the client's authenticated MCP session so the example does not need a pasted access token.
 
 ## Check the generated schema
@@ -46,7 +46,7 @@ If your client rejects malformed arguments before sending them, distinguish clie
 Use a development site. For these checks, give both test accounts **View Workshop** and confirm the tool works for each one first.
 
 1. Uncheck `workshop-info` in the first user's **My commands** and save. Check that the second account still has access.
-2. On the first connection, confirm the tool is absent from `tools/list` and the Workshop inventory in `module_commands`. A direct call should return `TOOL_UNAVAILABLE`. Reconnect and verify that the choice persists.
+2. On the first connection, confirm the tool is absent from `tools/list`. A direct call should return `TOOL_UNAVAILABLE`. Reconnect and verify that the choice persists.
 3. Save an empty personal list and confirm that no tools remain. Choose **Follow group permissions** and verify access returns.
 4. Disable the command in the first user's group and repeat the direct call. Check every group granting **Use SiteAgent**, since another membership can grant the same tool.
 5. Turn the tool off at the site level. Verify both existing connections lose access. Restore the original lists after testing.

@@ -95,6 +95,15 @@ final class SiteAgentOAuth
         return self::callback($request, ['code'=>$code]);
     }
 
+    // Identify the approved OAuth connection, never a self-reported MCP client name.
+    private static function clientLabel($request)
+    {
+        $host=strtolower(parse_url($request['redirect_uri'],PHP_URL_HOST));
+        $label=['chatgpt.com'=>'ChatGPT','claude.ai'=>'Claude','127.0.0.1'=>'Local',
+            '[::1]'=>'Local','localhost'=>'Local'][$host] ?? 'OAuth';
+        return $label.' #'.substr(hash('sha256',$request['client_id']),0,10);
+    }
+
     public static function exchange($args)
     {
         $code = $args['code'] ?? '';
@@ -118,7 +127,7 @@ final class SiteAgentOAuth
         if (!$result || $db->Affected_Rows() !== 1) return null;
         $token = $uid.'.'.bin2hex(random_bytes(32));
         $duration = $record['duration'] ?? 86400;
-        cms_userprefs::set_for_user($uid,'siteagent_grant',(time()+$duration).':'.hash('sha256',$token).':v2');
+        cms_userprefs::set_for_user($uid,'siteagent_grant',(time()+$duration).':'.hash('sha256',$token).':v2:'.self::clientLabel($record['request']));
         return ['access_token'=>$token,'token_type'=>'Bearer','expires_in'=>$duration];
     }
 }

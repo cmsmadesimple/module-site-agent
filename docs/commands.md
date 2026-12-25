@@ -74,11 +74,12 @@ Without `create`, an unknown target is an error. For user-defined tags, send a P
 
 ## Native tools
 
+Use MCP `tools/list` to discover enabled commands and their input schemas. Use `module-list` to check installed module versions.
+
 Available native tools are selected on a new install except for `pages_delete` and the media tools, which an administrator must enable. The tool list depends on the permissions of the user who installs the module.
 
 | Tool | Description |
 |---|---|
-| `module_commands` | List selected commands available to this connection. Pass `module` with an exact module name to request its version and MCP input schemas. Use `CMSCLI` for built-ins. Module handlers may still check additional permissions. |
 | `pages_get` | Get the page title |
 | `pages_update` | Update the page title |
 | `settings_get` | Get the site name |

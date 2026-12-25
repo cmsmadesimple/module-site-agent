@@ -1,3 +1,12 @@
+<h4>Version 0.8.0</h4>
+<ul>
+    <li>Updated the Site Agent menu, module icon and connection approval screen with a bracketed sparkle.</li>
+    <li>Removed <code>module_commands</code>. Use the standard MCP tool list for enabled commands and <code>module-list</code> for installed versions.</li>
+    <li>Review authenticated tool calls in <strong>Audit log</strong> (<a href="https://github.com/cmsmadesimple/module-site-agent/issues/2">#2</a>). Filter by account, date, module, command, agent connection or outcome. Open an entry to copy a summary or a permission-checked link.</li>
+    <li>Administrators and accounts with <strong>View All SiteAgent Activity</strong> see all users by default. Other users see only their own activity. Open <strong>View Filter</strong> for account and command dropdowns, UTC date shortcuts and outcome filters.</li>
+    <li>Choose Basic, Standard (default) or Detailed auditing. Detailed records selected before-and-after values for successful writes and file metadata for completed uploads, up to 2 KB of additional data per entry. Module commands can opt in with <code>getSiteAgentAuditDetails()</code>.</li>
+    <li>Administrators can choose which outcomes to record, how much detail to keep, how many entries to show and when to remove old entries. The default retention period is 30 days.</li>
+</ul>
 <h4>Version 0.7.0</h4>
 <ul>
     <li>Media settings now let you enter the upload limit in KB or MB. Existing limits are preserved.</li>

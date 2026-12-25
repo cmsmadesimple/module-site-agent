@@ -213,13 +213,11 @@ try:
         require(requests.post(MCP,headers=headers,json={}).status_code==403,'Group access removal ignored')
         print('Same OAuth grant survived CMSMS logout and enforced subsequent permission removal.')
         raise SystemExit(0)
-    inventory = call('module_commands',{})
-    core={cmd['name'] for cmd in inventory['modules']['CMSCLI']}
-    require({'site-down','site-up','site-info','config-set','config-get','site-checksum-generate','site-checksum-verify','cache-clear','template-list','db-dump','db-import','db-reset'} <= core,'Incomplete CMSCLI inventory')
-    print(f'{len(core)} installed CMSCLI built-ins discovered.',flush=True)
-    # Discovered provider commands are off until ticked, so they are checked after the selection is saved below.
+    require('module_commands' not in names,'Retired directory tool still advertised')
+    require({'pages_list','pages_read','settings_get','site-info'} <= set(names),'Missing default tools')
+    require(not {'db-import','db-reset','db-dump','config-set'} & set(names),'Restricted tools advertised')
     parent = records['page']
-    create = {'title':'Integration test','alias':name+'_child','parent_id':parent,'body_text':'First body'}
+    create = {'title':name+'_child','parent_id':parent,'body_text':'First body'}
     def denied_tool(tool,args):
         require(rpc('tools/call',{'name':tool,'arguments':args}).get('isError'),tool+' unexpectedly allowed')
     denied_tool('pages_create',create)
@@ -230,7 +228,7 @@ try:
     require({int(row['content_id']) for row in initial}=={parent},'Listing leaked unrelated pages')
     child = call('pages_create',create)
     require(child['owner_id']==int(headers['Authorization'].removeprefix('Bearer ').split('.')[0]) and not child['active'],'Incorrect creator or visibility')
-    denied_tool('pages_create',create)
+    denied_tool('pages_create',dict(create,alias=child['alias']))
     listed = call('pages_list',{'parent_id':parent})
     require([int(row['content_id']) for row in listed]==[child['id']],'Created page missing from list')
     saved = call('pages_read',{'id':child['id']})
@@ -258,40 +256,32 @@ try:
         require(call(area+'_get',args)==original,area+' restoration failed')
         print(area+' write, independent read and restore passed.',flush=True)
     call_site_name=call('settings_get',{})
+    from personal import Account
     previous=manage('selection-backup')
+    manager=Account(admin=True)
     try:
-        page=session.get(admin,params=params).text
-        require(all(f'<legend>{subject}</legend>' in page for subject in ('Pages','Routes','Preferences','Jobs','Logs','Modules','Users')),'Missing module groups')
-        keys=re.findall(r'name="commands\[\]" value="([^"]+)"',page)
-        require(keys and all(k.startswith(('run/','tool/')) for k in keys) and 'Discovery only' not in page,'Non-executable checkbox')
-        for key in ('db-dump','event-list','udt-list','gcb-list'):
+        # Only an administrator can edit the site-wide limit. Keep the caller restricted.
+        manager.connect()
+        policy=manager.form('save_commands')
+        groups={legend.get_text() for legend in policy.select('legend')}
+        require({'Pages','Routes','Preferences','Jobs','Logs','Modules','Users'} <= groups,'Missing module groups')
+        keys={item['value'] for item in policy.select('input[name="m1_commands[]"]')}
+        require(keys and all(k.startswith(('run/','tool/')) for k in keys),'Non-executable checkbox')
+        for key in ('db-dump','event-list','udt-list','gcb-list','site-down','site-up','site-info',
+                    'config-set','config-get','site-checksum-generate','site-checksum-verify','template-list'):
             require('run/CMSCLI/'+key in keys,'Missing executable '+key)
         def save_selection(chosen):
-            current=session.get(admin,params=params).text
-            data={'siteagent_nonce':re.search(r'name="m1_siteagent_nonce" value="([^"]+)"',current)[1],
-                  'selection_revision':re.search(r'name="selection_revision" value="([^"]+)"',current)[1],
-                  'save_commands':'1','selection_complete':'1','commands[]':chosen}
-            require('Command selection saved.' in session.post(admin,params=params,data=data).text,'Settings save failed')
-        # Pick any discovered sibling provider from the page itself. Names are not known to this test.
-        provider_keys=[k for k in keys if k.startswith('run/') and not k.startswith('run/CMSCLI/')]
-        sample=read_cmd=write_cmd=None
-        if provider_keys:
-            sample=provider_keys[0].split('/')[1]
-            mine=[k.split('/')[2] for k in provider_keys if k.split('/')[1]==sample]
-            safe=[c for c in mine if not re.search(r'(^|-)(delete|remove|del)(-|$)',c)]
-            read_cmd=next((c for c in safe if re.search(r'(list|get|info|show)$',c)),safe[0] if safe else None)
-            write_cmd=next((c for c in safe if c!=read_cmd),None)
-            if not (read_cmd and write_cmd): sample=None
-            else:
-                for c in (read_cmd,write_cmd):
-                    ticked=re.search(r'value="run/'+re.escape(sample)+'/'+re.escape(c)+r'"[^>]*checked',page)
-                    if not ticked:
-                        require(c not in names,'Discovered command exposed before an administrator ticked it')
-                        denied_tool(c,{})
-        base_keys=['run/CMSCLI/db-dump','run/CMSCLI/site-info','run/CMSCLI/config-get','run/CMSCLI/config-set','run/CMSCLI/template-list','tool/module_commands']
+            require('Command selection saved.' in manager.save(chosen,'save_commands'),'Settings save failed')
+        # The fixture account has Modify News, not general access to sibling providers.
+        read_cmd,write_cmd='news-list','news-edit'
+        for cmd in (read_cmd,write_cmd):
+            require('run/News/'+cmd in keys,'Missing News provider command '+cmd)
+            require(cmd not in names,'Provider command exposed by default')
+            denied_tool(cmd,{})
+        base_keys=['run/CMSCLI/db-dump','run/CMSCLI/site-info','run/CMSCLI/config-get','run/CMSCLI/config-set','run/CMSCLI/template-list']
         base_keys.extend('run/CMSCLI/'+cmd for cmd in ['route-list','pref-get','jobs-list','log-list','module-list','user-list'])
-        save_selection(base_keys+(['run/'+sample+'/'+read_cmd,'run/'+sample+'/'+write_cmd] if sample else []))
-        require({t['name'] for t in rpc('tools/list')['tools']}=={'route-list','pref-get','log-list','site-info','config-get','module_commands',*([read_cmd,write_cmd] if sample else [])},'Wrong enabled MCP tools')
+        save_selection(base_keys+['run/News/'+read_cmd,'run/News/'+write_cmd])
+        require({t['name'] for t in rpc('tools/list')['tools']}=={'route-list','pref-get','log-list','site-info','config-get',read_cmd,write_cmd},'Wrong enabled MCP tools')
         denied_tool('db-dump',{})
         for cmd in ('module-list','jobs-list','user-list'):
             denied_tool(cmd,{})
@@ -316,31 +306,29 @@ try:
         denied_tool('pref-get',{'name':'sitemask'})
         print('All six subject groups, MCP calls and permission checks passed.',flush=True)
         # Discovered sibling commands: off by default, runnable only while ticked, denied by name otherwise.
-        if sample:
-            tools_now={t['name']:t for t in rpc('tools/list')['tools']}
-            require(read_cmd in tools_now and write_cmd in tools_now,'Ticked provider commands missing from tools/list')
-            require('confirm' not in tools_now[read_cmd]['inputSchema'].get('properties',{}),'Unexpected confirm argument')
-            if not tools_now[read_cmd]['inputSchema'].get('required'):
-                call(read_cmd,{})
-            listed={cmd['name'] for cmd in call('module_commands',{})['modules'].get(sample,[])}
-            require({read_cmd,write_cmd} <= listed,'Ticked commands missing from the inventory')
-            denied_tool(read_cmd,{'no-such-argument':'x'})
-            save_selection([k for k in base_keys])
-            require(read_cmd not in {t['name'] for t in rpc('tools/list')['tools']},'Unticked command still listed')
-            denied_tool(read_cmd,{})
-            denied_tool(write_cmd,{})
-            require(sample not in call('module_commands',{})['modules'],'Unticked provider still in the inventory')
-            print('Provider commands ran only while ticked.',flush=True)
+        tools_now={t['name']:t for t in rpc('tools/list')['tools']}
+        require(read_cmd in tools_now and write_cmd in tools_now,'Ticked provider commands missing from tools/list')
+        require('confirm' not in tools_now[read_cmd]['inputSchema'].get('properties',{}),'Unexpected confirm argument')
+        if not tools_now[read_cmd]['inputSchema'].get('required'):
+            call(read_cmd,{})
+        denied_tool(read_cmd,{'no-such-argument':'x'})
+        save_selection([k for k in base_keys])
+        require(read_cmd not in {t['name'] for t in rpc('tools/list')['tools']},'Unticked command still listed')
+        denied_tool(read_cmd,{})
+        denied_tool(write_cmd,{})
+        print('Provider commands ran only while ticked.',flush=True)
         require('Schema Version' in call('site-info',{}),'Missing site information')
         require(call('config-get',{'var':'root_url'})==ROOT,'Incorrect config-get value')
         denied_tool('config-get',{'var':'db_password'})
         denied_tool('config-set',{'var':'db_prefix','value':'test_'})
         denied_tool('template-list',{})
-        visible=call('module_commands',{})['modules']
         print('Selection-gated provider discovery, default-off, direct denial and unticking passed.',flush=True)
         print('Module-grouped settings, saved selection, direct denial and filtered inventory passed.',flush=True)
     finally:
-        subprocess.run(['php8.3',fixture,'selection-restore',name],input=previous,text=True,check=True)
+        try:
+            manage('selection-restore',previous)
+        finally:
+            manager.fixture('cleanup')
     require(requests.post(MCP,headers=headers,json={'jsonrpc':'2.0','id':1,'method':'tools/list'}).status_code in (200,401),'Unexpected status after selection restore')
     session.post(admin,params=params,data=form_data(siteagent_nonce=form(),disconnect='1'))
     require(requests.post(MCP,headers=headers,json={}).status_code==401,'Revocation failed')

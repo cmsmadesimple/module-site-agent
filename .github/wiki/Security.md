@@ -12,6 +12,8 @@ In CMSMS **Group Permissions**, grant **Use SiteAgent** to an active group. This
 | **My commands** | Everyone with **Use SiteAgent**, including administrators | Choose a smaller list for your own account. |
 | **Group permissions** | CMSMS Administrators | Set the site-wide maximum and choose which tools each group grants. |
 | **Media settings** | CMSMS Administrators | Choose public folders, extensions, upload limits, resizing, moves and deletion. |
+| **Audit log** | Users with **Use SiteAgent** | Review personal tool calls. Administrators and users with **View All SiteAgent Activity** can also review all accounts. |
+| **Log settings** | CMSMS Administrators | Choose outcomes, detail level, retention period and page size. |
 
 ### Give yourself a read-only assistant
 
@@ -31,7 +33,7 @@ Open **My commands**, click **Select none**, tick `pages_list` and `pages_read`,
 
 For example, Marketing grants `pages_read`. Editors grants `pages_read` and `pages_edit`. A member of both can use both tools on pages they can edit. If they save only `pages_read` under **My commands**, their assistant loses editing access. Another editor's selection stays unchanged.
 
-SiteAgent applies these limits to `tools/list`, `module_commands` and direct calls on existing connections. Refresh your client if it displays an old list. Native CMSMS permissions still apply. For example, a [[News]] writer can prepare drafts without publishing. Editing page HTML requires **Manage All Content**. [[Media]] requires **Use FileManager Advanced**. Review the permissions enforced by third-party modules before enabling their commands.
+SiteAgent applies these limits to `tools/list` and direct calls on existing connections. Refresh your client if it displays an old list. Native CMSMS permissions still apply. For example, a [[News]] writer can prepare drafts without publishing. Editing page HTML requires **Manage All Content**. [[Media]] requires **Use FileManager Advanced**. Review the permissions enforced by third-party modules before enabling their commands.
 
 ### Decide what may run unattended
 

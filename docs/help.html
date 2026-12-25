@@ -5,6 +5,14 @@
 <h3>Access and group permissions</h3>
 <p>In CMSMS Group Permissions, grant <strong>Use SiteAgent</strong> to groups allowed to connect. Members of the CMSMS Administrators group manage the group and media settings. Granting Manage SiteAgent Commands alone to another group no longer exposes these tabs.</p>
 
+<h3>Review activity</h3>
+<p>Open <strong>Audit log</strong> to review your assistant’s authenticated tool calls. Open <strong>View Filter</strong> to choose a module, command, connection or outcome. The choices come from visible activity. Selecting a module narrows the command list. Enter UTC dates or choose Today, Last 7 days or Last 30 days, then select <strong>Apply filter</strong>. The <strong>Applied</strong> indicator stays visible when the filter closes. Select <strong>Clear filters</strong> to reset the list. Open a command to see the account, target, field names, duration and any error code. Existing connections show MCP until reconnected.</p>
+<p>Administrators and reviewers with <strong>View All SiteAgent Activity</strong> see <strong>All users</strong> by default. Choose <strong>View Filter → CMSMS user</strong> to select an account. Other users see only their own activity. A copied link requires sign-in and permission to view that entry. A copied summary contains the username. Review it before sharing.</p>
+<p>Administrators can use <strong>Log settings</strong> to choose outcomes, detail level, page size and retention. The default is 30 days. Expired entries disappear from results immediately. A tool call or SiteAgent admin visit runs cleanup when at least 24 hours have passed since the previous cleanup. Saving settings immediately deletes expired entries, including any outside a shorter retention period. SiteAgent excludes credentials, file contents and raw requests and responses. The CMSMS admin log stays separate.</p>
+
+<p>Under <strong>Log settings → Audit detail level</strong>, choose <strong>Basic</strong> for command history, <strong>Standard</strong> (default) to include targets and submitted field names, or <strong>Detailed</strong> to add selected changes to successful writes. Detailed entries can expose titles, the site name and filenames to authorized reviewers. Changes apply to new entries. Reducing the level leaves earlier entries intact.</p>
+<p>Open an entry to compare <strong>Before</strong> and <strong>After</strong>. A page edit can show its title, publication status, parent and body length. A completed upload can show its filename, type and final size. Extra details are limited to 2 KB per entry. Reads, previews, denied calls and failures have no change table. Copy summary excludes the change table.</p>
+
 <h3>Choose commands</h3>
 <p>Administrators can open <strong>Group permissions</strong> and load <strong>Site-wide limit</strong> to set the maximum access for everyone. Upgrading keeps the existing site selection.</p>
 <p>Select an active CMSMS group with Use SiteAgent, choose <strong>Load permissions</strong> and save the commands it should grant. Saving an empty list grants none through that group. Choose <strong>Follow site-wide limit</strong> to restore inheritance.</p>
@@ -16,7 +24,7 @@
 <p>SiteAgent includes its built-in commands. Installing CMSCLI is optional. Commands contributed by other modules appear under the module name. Modules can check their own permissions and record restrictions. For access to a single LISE instance, select its tools and leave the generic LISE commands off.</p>
 
 <p>With the optional News, LISE and MAMS patches, SiteAgent checks module permissions when listing and running commands. Refresh the connection after a permission change. Older modules may show commands that the connected account cannot run.</p>
-<p>Ask your assistant to call <code>module_commands</code> with <code>module</code> set to the exact module name, for example <code>LISEArticles</code>. This returns the module version and the MCP arguments for its enabled commands. A module can still require additional permissions.</p>
+<p>Use <code>module-list</code> to check installed module versions. The MCP tool list includes enabled commands and their arguments.</p>
 
 <h3>Connect a client</h3>
 <p>Use the HTTPS endpoint shown on the Connection tab with Streamable HTTP and OAuth. Start authentication from the client, sign in to CMSMS, choose a duration in hours and approve. Then ask the client to list accessible pages. The sections below cover the common clients.</p>

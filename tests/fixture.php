@@ -19,6 +19,41 @@ if (in_array($argv[1],['report-setup','protected-state','cleanup'],true) && !$op
 }
 if ($argv[1]==='selection-backup' && $user) {
     echo json_encode(cms_utils::get_module('SiteAgent')->GetPreference('mcp_command_selection',''));
+} elseif (str_starts_with($argv[1],'activity-') && $user) {
+    $module=cms_utils::get_module('SiteAgent');
+    $table=$p.'module_siteagent_activity';
+    $gid=$db->GetOne("SELECT group_id FROM {$p}groups WHERE group_name=?",[$name]);
+    if ($gid<=1) exit(2);
+    switch ($argv[1]) {
+    case 'activity-backup':
+        // Never shorten retention on an existing activity history.
+        if ($db->GetOne("SELECT COUNT(*) FROM $table")) exit(2);
+        echo json_encode($module->GetPreference(SiteAgentActivity::PREF,''));
+        break;
+    case 'activity-restore':
+        $raw=json_decode(stream_get_contents(STDIN),true);
+        if (!is_string($raw)) exit(2);
+        if ($raw==='') $module->RemovePreference(SiteAgentActivity::PREF);
+        else $module->SetPreference(SiteAgentActivity::PREF,$raw);
+        break;
+    case 'activity-legacy':
+        $grant=explode(':',cms_userprefs::get_for_user($user->id,'siteagent_grant',''));
+        if (count($grant)!==4 || $grant[2]!=='v2') exit(2);
+        cms_userprefs::set_for_user($user->id,'siteagent_grant',implode(':',array_slice($grant,0,3)));
+        break;
+    case 'activity-review':
+        Group::load($gid)->GrantPermission(SiteAgent::VIEW_ACTIVITY);
+        break;
+    case 'activity-revoke':
+        $db->Execute("DELETE FROM {$p}group_perms WHERE group_id=? AND permission_id=?",[$gid,CmsPermission::get_perm_id(SiteAgent::VIEW_ACTIVITY)]);
+        break;
+    case 'activity-age':
+        $db->Execute("UPDATE $table SET occurred=? WHERE user_id=?",[time()-172800,$user->id]);
+        break;
+    case 'activity-list':
+        echo json_encode($db->GetArray("SELECT * FROM $table WHERE user_id=? ORDER BY id",[$user->id]));
+        break;
+    }
 } elseif ($argv[1]==='media-settings-backup' && $user) {
     echo json_encode(cms_utils::get_module('SiteAgent')->GetPreference(SiteAgentMediaSettings::PREF,''));
 } elseif ($argv[1]==='media-settings-restore' && $user) {
@@ -236,6 +271,10 @@ if ($argv[1]==='selection-backup' && $user) {
     Group::load($gid)->GrantPermission('Add Pages');
 } elseif ($argv[1]==='grant-subjects' && $user) {
     $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name]);
+    // A clean CMSMS install may not include a backup module.
+    if (!$db->GetOne("SELECT permission_id FROM {$p}permissions WHERE permission_name=?",['Manage Backups'])) {
+        cms_utils::get_module('SiteAgent')->CreatePermission('Manage Backups',$name);
+    }
     foreach (['Modify Modules','Manage Jobs','Manage Users','Manage Backups'] as $perm) Group::load($gid)->GrantPermission($perm);
 } elseif ($argv[1]==='hide-provider' && $user) {
     if ($db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$name.'_alt'])) exit;
@@ -256,8 +295,14 @@ if ($argv[1]==='selection-backup' && $user) {
         $db->Execute("DELETE FROM {$p}module_siteagent_oauth_clients WHERE client_id=?",[$id]);
     }
 } elseif ($argv[1]==='cleanup' && $user) {
+    if ($db->GetOne("SELECT permission_id FROM {$p}permissions WHERE permission_name=? AND permission_text=?",['Manage Backups',$name])) {
+        cms_utils::get_module('SiteAgent')->RemovePermission('Manage Backups');
+    }
     $db->Execute('DELETE FROM '.$p.'user_groups WHERE user_id=? AND group_id=1',[$user->id]);
     $module=cms_utils::get_module('SiteAgent');
+    if (class_exists('SiteAgentActivity')) {
+        $db->Execute("DELETE FROM {$p}module_siteagent_activity WHERE user_id=?",[$user->id]);
+    }
     foreach ([$name,$name.'_alt'] as $fixtureGroup) {
         $gid=$db->GetOne('SELECT group_id FROM '.$p.'groups WHERE group_name=?',[$fixtureGroup]);
         if ($gid>1) $module->RemovePreference(SiteAgentSelection::GROUP_PREFIX.$gid);

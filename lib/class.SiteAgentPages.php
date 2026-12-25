@@ -88,6 +88,12 @@ final class SiteAgentPages
         return in_array($spec[3],$basic,true);
     }
 
+    public static function activityFields(array $args)
+    {
+        $names=array_merge(array_keys(self::FIELDS),['body_text','body_html','content_blocks','content_blocks_html']);
+        return array_intersect($names,array_keys($args));
+    }
+
     private function fieldSchema()
     {
         $props = [];
@@ -324,7 +330,7 @@ final class SiteAgentPages
         $this->db->Execute('DELETE FROM '.CMS_DB_PREFIX.'locks WHERE id=? AND type=? AND oid=?',[(int)$lock['id'],'content',(int)$lock['oid']]);
     }
 
-    public function call($name,$args,$schema)
+    public function call($name,$args,$schema,&$auditBefore=null)
     {
         $properties = (array)$schema['properties'];
         if (!is_array($args)) throw new SiteAgentToolError('INVALID_ARGUMENTS','Invalid arguments');
@@ -422,7 +428,8 @@ final class SiteAgentPages
                     $page->Delete();
                 }
                 if ($name==='pages_edit') {
-                    if ($args['revision']!==$this->snapshot($page)['revision']) throw new SiteAgentToolError('REVISION_CONFLICT','Page changed. Read it again.');
+                    $auditBefore=$this->snapshot($page);
+                    if ($args['revision']!==$auditBefore['revision']) throw new SiteAgentToolError('REVISION_CONFLICT','Page changed. Read it again.');
                     if (!array_diff(array_keys($args),['id','revision'])) throw new DomainException('Supply at least one field to change');
                     $this->checkTemplateAndDesign($args);
                     if (isset($args['parent_id'])) {

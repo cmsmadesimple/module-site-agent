@@ -47,7 +47,7 @@ try:
     token, blue = json.loads(manage('batch-setup'))
     assert rpc('initialize', {'protocolVersion':'2025-03-26'})['protocolVersion']=='2025-03-26'
     keys = ['run/LISETestArticles/'+prefix+k for k in ('import','export','rollback')]
-    keys.extend(['run/LISE/lise-item-list','tool/module_commands','tool/media_upload','tool/media_info','run/LISETestArticles/lisetestarticles_lise-item-edit'])
+    keys.extend(['run/LISE/lise-item-list','tool/media_upload','tool/media_info','run/LISETestArticles/lisetestarticles_lise-item-edit'])
     keys.extend('run/LISETestArticles/lisetestarticles_lise-item-'+op for op in ('list','view','delete'))
     manage('selection-restore', json.dumps(json.dumps(keys)))
     def visible():
@@ -61,12 +61,8 @@ try:
     assert json.loads(call('lisetestarticles_lise-item-list',{'output-json':True})) == []
     assert json.loads(call('lise-item-list',{'instance':'LISETestArticles','output-json':True})) == []
     call('lise-item-list',{'instance':'LISEMyProducts','output-json':True},True)
-    catalog=call('module_commands',{'module':'LISETestArticles'})
-    assert catalog['version'] and list(catalog['modules'])==['LISETestArticles']
-    for command in catalog['modules']['LISETestArticles']:
-        assert command['inputSchema']==tools[command['name']]['inputSchema']
-    assert call('module_commands',{'module':'LISEMyProducts'})['modules']=={}
-    call('module_commands',{'module':'../invalid'},True)
+    assert 'module_commands' not in tools
+    assert not any(key.startswith('lisemyproducts_') for key in tools)
     for op in ('import','export'):
         schema=tools[prefix+op]['inputSchema']['properties']
         assert not {'instance','import-file','export-file','import-update','export-format'}.intersection(schema)

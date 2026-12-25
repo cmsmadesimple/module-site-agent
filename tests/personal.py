@@ -17,7 +17,7 @@ PRODUCTS = 'lisemyproducts_lise-item-list'
 ARTICLES = 'lisetestarticles_lise-item-list'
 PRODUCT_KEY = 'run/LISEMyProducts/' + PRODUCTS
 ARTICLE_KEY = 'run/LISETestArticles/' + ARTICLES
-SITE = ['tool/pages_list', 'tool/pages_read', 'tool/pages_create', 'tool/module_commands',
+SITE = ['tool/pages_list', 'tool/pages_read', 'tool/pages_create',
         'run/CMSCLI/site-info', PRODUCT_KEY, ARTICLE_KEY]
 
 
@@ -35,11 +35,11 @@ class Account:
         page.raise_for_status()
         return BeautifulSoup(page.content, 'html.parser')
 
-    def connect(self):
+    def connect(self, client=None):
         self.session = requests.Session()
         verifier = secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
-        client = dict(client_id='siteagent-local', redirect_uri='http://127.0.0.1:49152/callback', resource=MCP)
+        client = client or dict(client_id='siteagent-local', redirect_uri='http://127.0.0.1:49152/callback', resource=MCP)
         self.session.get(ROOT + '/siteagent/authorize', params=dict(client, code_challenge_method='S256',
                          code_challenge=challenge, response_type='code', state=secrets.token_urlsafe(24)), timeout=15)
         self.session.post(ROOT + '/admin/login.php', data=dict(username=self.name, password=self.records['password'],
@@ -104,10 +104,9 @@ def check_groups(admin, editor):
     original = editor.tools()
     policy = editor.fixture('selection-backup')
     stale = editor.form()
-    selected = ['tool/pages_list', 'tool/module_commands', ARTICLE_KEY]
+    selected = ['tool/pages_list', ARTICLE_KEY]
     assert 'Group commands saved.' in admin.save(selected, 'save_commands', form=group_form(admin, gid))
-    assert set(editor.tools()) == {'pages_list', 'module_commands', ARTICLES}
-    assert set(editor.call('module_commands')['modules']) == {'LISETestArticles'}
+    assert set(editor.tools()) == {'pages_list', ARTICLES}
     editor.call(PRODUCTS, denied=True)
     editor.call('pages_create', denied=True)
     editor.save([], form=stale)
@@ -121,7 +120,7 @@ def check_groups(admin, editor):
     editor.save([], 'save_commands', form=forged)
     assert 'pages_list' in editor.tools()
     admin.save(['tool/pages_delete'], 'save_commands', form=group_form(admin, gid))
-    assert set(editor.tools()) == {'pages_list', 'module_commands', ARTICLES}
+    assert set(editor.tools()) == {'pages_list', ARTICLES}
     admin.save([], 'save_commands', form=group_form(admin, admin.records['group']))
     assert 'pages_create' in admin.tools()
     admin.save(['tool/pages_read'])
@@ -172,20 +171,18 @@ def check(a, b, admin):
     assert set(a.tools()) == {'pages_list'} and 'pages_create' in b.tools()
     a.call('pages_read', {'id': a.records['page']}, True)
     a.call('site-info', denied=True)
-    b.save(['tool/pages_create', 'tool/module_commands', ARTICLE_KEY, 'run/CMSCLI/site-info'])
-    expected = {'pages_create', 'module_commands', ARTICLES, 'site-info'}
+    b.save(['tool/pages_create', ARTICLE_KEY, 'run/CMSCLI/site-info'])
+    expected = {'pages_create', ARTICLES, 'site-info'}
     assert set(b.tools()) == expected and set(a.tools()) == {'pages_list'}
     assert a.fixture('selection-backup') == site_before
-    modules = b.call('module_commands')['modules']
-    assert set(modules) == {'LISETestArticles', 'CMSCLI'}
-    assert b.call('module_commands', {'module':'LISEMyProducts'})['modules'] == {}
+    b.call('module_commands', denied=True)
     b.call(PRODUCTS, denied=True)
     b.call(ARTICLES)
     for user in (a, b):
         user.session.get(ROOT + '/admin/logout.php', params={'__c':user.params['__c']}, timeout=15)
         user.connect()
     assert set(a.tools()) == {'pages_list'} and set(b.tools()) == expected
-    print('Independent saves, ignored submitted user ID, reconnect, LISE inventory and direct calls passed.', flush=True)
+    print('Independent saves, ignored submitted user ID, reconnect, LISE discovery and direct calls passed.', flush=True)
 
     b.fixture('personal-restrict')
     assert not b.admin().select('input[name=m1_save_commands]')
@@ -200,10 +197,9 @@ def check(a, b, admin):
     b.save([], form=stale)
     assert 'pages_create' in b.tools()
     b.fixture('personal-revoke')
-    assert set(b.tools()) == {'module_commands'}
+    assert not b.tools()
     b.call('pages_create', args, True)
     b.call(ARTICLES, denied=True)
-    assert b.call('module_commands')['modules'] == {}
     assert 'personal command selection was saved' in b.save([])
     b.connect()
     assert not b.tools()
@@ -223,22 +219,23 @@ def check(a, b, admin):
     print('Site policy, stale form, revoked permissions, empty list, inheritance and manager alias checks passed.')
 
 
-first = Account()
-try:
-    second = Account()
+if __name__ == "__main__":
+    first = Account()
     try:
-        original = first.fixture('selection-backup')
+        second = Account()
         try:
-            first.fixture('selection-restore', json.dumps(json.dumps(SITE)))
-            administrator = Account(admin=True)
+            original = first.fixture('selection-backup')
             try:
-                check(first, second, administrator)
+                first.fixture('selection-restore', json.dumps(json.dumps(SITE)))
+                administrator = Account(admin=True)
+                try:
+                    check(first, second, administrator)
+                finally:
+                    administrator.fixture('cleanup')
             finally:
-                administrator.fixture('cleanup')
+                first.fixture('selection-restore', original)
+                assert first.fixture('selection-backup') == original
         finally:
-            first.fixture('selection-restore', original)
-            assert first.fixture('selection-backup') == original
+            second.fixture('cleanup')
     finally:
-        second.fixture('cleanup')
-finally:
-    first.fixture('cleanup')
+        first.fixture('cleanup')

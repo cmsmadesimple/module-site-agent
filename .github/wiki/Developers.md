@@ -91,6 +91,37 @@ This example deliberately requires an authenticated identity. A direct CMSCLI ca
 
 With the version flag enabled, a module at version 1.0.0 prints `{"module":"Workshop","version":"1.0.0"}`. SiteAgent captures that output as a string in `value`. See [[Testing your commands|Testing-commands]] for the MCP request and checks with a second account.
 
+## Optional audit details for writes
+
+SiteAgent records command history independently. To contribute changes, expose a public method on the command object. No SiteAgent dependency is required. Clear the stored details at the start of each call. Populate them only after a confirmed write, using values from your module. Return null for reads, previews, failed writes and unchanged records.
+
+```php
+private ?array $auditDetails = null;
+
+public function getSiteAgentAuditDetails(): ?array
+{
+    return $this->auditDetails;
+}
+
+```
+
+Inside `handle()`, after the module successfully saved a status change, assign the result.
+
+```php
+$this->auditDetails = [
+    'operation' => 'edit',
+    'id' => (int) $articleId,
+    'changes' => ['status' => [$previousStatus, $savedStatus]],
+];
+```
+
+SiteAgent calls this method only for eligible successful commands when Detailed is enabled. Keep the method side-effect free. It receives no arguments. Never return credentials, content, form data or personal information. The CMSMS user and command are supplied by SiteAgent.
+
+- Return a positive integer `id` and `operation` of `create`, `delete` or `edit`. Creation and deletion use the ID alone.
+- For an edit, each change is a two-element list in previous, saved order. Boolean fields are `active`, `show_in_menu`, `cachable`, `secure`, `searchable`, `disable_wysiwyg` and `wants_children`.
+- Integer fields are `parent_id`, `template_id`, `design_id` and `category_id`. Allowed `status` values are `draft`, `published`, `pending`, `archived`, `active` and `inactive`.
+- Unknown fields, invalid pairs, unchanged values and arbitrary text are ignored. Extra detail is limited to 2,048 bytes after JSON encoding. The ordinary audit event survives a missing or failed callback.
+
 ## Where to go next
 
 - [[Arguments and permissions|Command-arguments]] explains the generated tool schema, local-only options and safe writes.

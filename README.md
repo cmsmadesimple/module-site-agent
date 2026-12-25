@@ -62,7 +62,7 @@ Use these as task instructions in a client or scheduler that can call your SiteA
 - `pages_delete` permanently deletes an editable standard page with no children. It requires the current revision, excludes the default page, and is switched off on a new install.
 - `settings_get` reads the site name. `settings_update` changes it.
 - With the optional News, LISE and MAMS patches, SiteAgent checks module permissions when listing and running commands. A specific record or action may need additional rights. Other modules can adopt the same [permission checks](docs/commands.md#authenticated-commands-for-module-developers).
-- `module_commands` shows the command inventory for this connection. Pass a module name such as `LISEArticles` in `module` to see its version and the exact MCP arguments for its enabled commands. Installed, active modules can contribute extra commands. You’ll find these under the module’s name in **Group permissions**, where you can choose which ones to enable.
+- Use `module-list` to check installed module versions. Your assistant discovers enabled commands and their arguments through the standard MCP tool list. Installed, active modules can contribute extra commands. You’ll find these under the module’s name in **Group permissions**, where you can choose which ones to enable.
 
 ### Import a batch of LISE articles
 
@@ -103,6 +103,14 @@ Import commands (design-import, gcb-set, stylesheet-import, template-import, udt
 
 To edit a Design Manager template or global content block, read it with `template-export` or `gcb-get` by name or ID. Pass its `revision` as `expected` when saving. If the revision is stale, read the current content and review the changes before retrying.
 
+## Review your assistant’s work
+
+Open **Site Admin → Site Agent → Audit log**. Reviewers see all users by default. Choose **View Filter → CMSMS user** to select an account. Other users see only their own activity. Choose a module to narrow the commands, or use a UTC date shortcut. Select **Apply filter** to update the results and **Clear filters** to reset them. The log shows the CMSMS username, agent connection, command, module, target and outcome. Open an entry to review the fields submitted, duration and any error code. **Copy link** requires the recipient to sign in and have access. **Copy summary** includes the username, so review it before sharing.
+
+**Log settings** starts at **Standard**, which includes target identifiers and field names. Choose **Basic** for command history alone. **Detailed** adds up to 2 KB per supported successful write. For example, an administrator could see that a page moved from parent 12 to 18, or that its body grew from 820 to 940 characters. The audit log keeps no page body. Detailed entries can contain titles and filenames, so review access before enabling this option.
+
+By default, SiteAgent records authenticated tool calls for 30 days. Expired entries disappear from results immediately. Cleanup runs on a tool call or SiteAgent admin visit once a day at most, and immediately when you save log settings. SiteAgent excludes raw requests, responses, credentials and file contents. Existing connections show **MCP** until reconnected. See the [audit log guide](https://github.com/cmsmadesimple/module-site-agent/wiki/Audit-log) for filters, reviewer permissions and retention.
+
 ## Managing access
 
 | Tab | Who can use it | Purpose |
@@ -111,6 +119,8 @@ To edit a Design Manager template or global content block, read it with `templat
 | **My commands** | Users with **Use SiteAgent**, including administrators | Choose what your own assistant can do. |
 | **Group permissions** | CMSMS Administrators | Set the site-wide limit and customize each group's list. |
 | **Media settings** | CMSMS Administrators | Control public folders, extensions, upload limits and file operations. |
+| **Audit log** | Users with **Use SiteAgent** | Review personal tool calls. Administrators and users with **View All SiteAgent Activity** can also review all accounts. |
+| **Log settings** | CMSMS Administrators | Choose outcomes, detail level, retention period and page size. |
 
 **Upgrading from 0.6.2**  Your existing shared selection becomes the site-wide limit. Granting **Manage SiteAgent Commands** alone to another group no longer gives access to the administration tabs. In 0.6.2 itself, saving on **MCP commands** affects the whole site.
 

@@ -25,9 +25,9 @@ if (!preg_match('/^Bearer ([1-9][0-9]{0,9})\.([a-f0-9]{64})$/D',$auth,$match)) {
 }
 $uid = (int)$match[1];
 $user = UserOperations::get_instance()->LoadUserByID($uid);
-$grant = explode(':',cms_userprefs::get_for_user($uid,'siteagent_grant',''),3);
+$grant = explode(':',cms_userprefs::get_for_user($uid,'siteagent_grant',''),4);
 if (!$user || !$user->active || !$user->adminaccess) $unauthorized('account unavailable');
-if (count($grant)!==3) $unauthorized('grant absent');
+if (count($grant)<3) $unauthorized('grant absent');
 if ((int)$grant[0]<=time()) $unauthorized('grant expired');
 if (!hash_equals($grant[1],hash('sha256',substr($auth,7)))) $unauthorized('grant replaced');
 if ($grant[2] !== 'v2') $unauthorized('reauthorization required');
@@ -53,6 +53,8 @@ try {
     case 'ping': $reply['result']=(object)[]; break;
     case 'tools/list': $reply['result']=['tools'=>$tools->catalog()]; break;
     case 'tools/call':
+        $username=$user->username;
+        $started=microtime(true);
         try {
             $result=$tools->call($msg['params']['name'] ?? '',$msg['params']['arguments'] ?? []);
             $reply['result']=['content'=>[['type'=>'text','text'=>json_encode($result,JSON_THROW_ON_ERROR)]],
@@ -64,6 +66,13 @@ try {
             $reply['result']=SiteAgentToolError::response(new SiteAgentToolError(
                 'COMMAND_FAILED','SiteAgent could not complete this tool call. Check the CMSMS admin log.'
             ));
+        }
+        try {
+            SiteAgentActivity::record($this,$uid,$username,$grant[3] ?? 'MCP',$tools,
+                $msg['params'] ?? [],$reply['result']['structuredContent'],$started);
+        } catch (Throwable $e) {
+            // A logging failure must never turn a completed operation into a retry.
+            audit('','SiteAgent','Activity log unavailable: '.get_class($e));
         }
         break;
     default: throw new DomainException('Unknown method',-32601);

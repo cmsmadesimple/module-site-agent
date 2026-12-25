@@ -20,6 +20,7 @@ For a first test, use an account that can list pages and try this request.
 | [[Installation]] | Choose the right XML, install SiteAgent and set up a first account. |
 | [[Connection]] | Connect over OAuth, check the tools your assistant sees and disconnect. |
 | [[Security]] | Choose personal tools, set group permissions and check the site-wide limit. |
+| [[Audit log]] | See who ran a command, what it targeted and whether it succeeded. |
 
 ## Working with content
 

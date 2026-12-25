@@ -11,6 +11,11 @@ if (!$this->CheckPermission(SiteAgent::CONNECT) || !$memberships) {
     echo '<p>'.htmlspecialchars($this->Lang('need_connect_permission'),ENT_QUOTES).'</p>';
     return;
 }
+// Override the menu-derived title after ShowHeader sets up the module icon and help link.
+\CMSMS\HookManager::add_hook('admin_add_footertext', function () {
+    cms_utils::get_theme_object()->set_value('pagetitle', $this->GetFriendlyName());
+    return '';
+});
 $pending = SiteAgentOAuth::pending();
 $manage = isset($memberships[1]) && $this->CheckPermission(SiteAgent::MANAGE);
 $policyGroups = $manage ? SiteAgentSelection::accessGroups() : [];
@@ -47,7 +52,7 @@ if (!$pending) {
     foreach ((new SiteAgentTools($uid))->available() as $tool) {
         $name=$tool['name'];
         $key='tool/'.$name;
-        $readonly=in_array($name,['module_commands','pages_get','pages_read','pages_list','settings_get',
+        $readonly=in_array($name,['pages_get','pages_read','pages_list','settings_get',
             'media_info','media_list','media_download'],true);
         $addRow(SiteAgentSelection::group($name),$key,$name,$readonly,SiteAgentSelection::destructiveTool($key),true);
     }
@@ -104,6 +109,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($params['siteagent_nonce'], $
     }
     if ($manage && !$pending && isset($params['choose_group'])) {
         $this->RedirectToAdminTab('commands',['policy_group'=>$gid]);
+    }
+    if ($manage && !$pending && isset($params['save_log'])) {
+        if (SiteAgentActivity::save($this,$params)) {
+            $this->SetMessage($this->Lang('log_saved'));
+            audit(0,'SiteAgent','Log settings updated by CMSMS user '.$uid);
+        } else {
+            $this->SetError($this->Lang('log_invalid'));
+        }
+        $this->RedirectToAdminTab('logsettings');
     }
     if ($manage && !$pending && isset($params['save_media'])) {
         if (SiteAgentMediaSettings::save($this,$params)) {
@@ -167,6 +181,65 @@ $tpl->assign(['mod'=>$this,'actionid'=>$id,'manage'=>$manage,
     'site_rows'=>$siteRows,'site_revision'=>$revision,'my_rows'=>$myRows,'my_revision'=>$myRevision,
     'inheriting'=>$personal===null,
     'nonce'=>$_SESSION['siteagent_nonce'],'endpoint'=>$url]);
+if (!$pending) {
+    $settings=SiteAgentActivity::settings($this);
+    $log=SiteAgentActivity::view($this,$uid,$params,$settings);
+    $urlFor=function ($options) use ($id) {
+        return html_entity_decode($this->create_url($id,'defaultadmin','',['__activetab'=>'activity']+$options),ENT_QUOTES);
+    };
+    $state=['log_page'=>$log['page']]+$log['filters'];
+    $log['reset']=$urlFor([]);
+    $log['back']=$urlFor($state);
+    $log['previous']=$urlFor(['log_page'=>$log['page']-1]+$state);
+    $log['next']=$urlFor(['log_page'=>$log['page']+1]+$state);
+    $log['has_agent_label']=false;
+    foreach ($log['rows'] as $i=>$row) {
+        $log['rows'][$i]['url']=$urlFor(['log_id'=>$row['id']]+$state);
+        if (trim($row['client_label'])!=='') {
+            $log['has_agent_label']=true;
+            $log['rows'][$i]['agent_url']=$urlFor(['log_client_label'=>$row['client_label']]+$log['filters']);
+        }
+        $log['rows'][$i]['time']=gmdate('Y-m-d H:i:s',$row['occurred']);
+    }
+    if ($log['entry']) {
+        $entry=$log['entry'];
+        // Never copy an admin URL carrying the current session key or filters.
+        $log['share']=rtrim(cmsms()->GetConfig()['admin_url'],'/').'/moduleinterface.php?mact=SiteAgent,m1_,defaultadmin,0'.
+            '&m1_activity_link='.(int)$entry['id'];
+        $action=$entry['provider']==='SiteAgent' && $entry['command_name']!=='unknown'
+            ? $this->Lang('log_action_'.$entry['command_name'])
+            : $this->Lang('log_run',$entry['provider'],str_replace(['-','_'],' ',$entry['command_name']));
+        $log['details']=[
+            'log_action'=>$action,
+            'log_time'=>gmdate('Y-m-d H:i:s',$entry['occurred']),
+            'log_user'=>$entry['username'].' (#'.$entry['user_id'].')',
+            'log_client_label'=>$entry['client_label'],
+            'log_provider'=>$entry['provider'],
+            'log_command_name'=>$entry['command_name'],
+            'log_target'=>$entry['target'],
+            'log_fields'=>$entry['fields_used'],
+            'log_outcome'=>$this->Lang('log_'.$entry['outcome']),
+            'log_reason'=>$entry['reason'],
+            'log_elapsed'=>$entry['elapsed_ms'].' ms'
+        ];
+        // Keep the copied summary free of before/after values.
+        $log['changes']=[];
+        $details=json_decode($entry['changes_json'] ?? '',true);
+        $format=static fn($value)=>is_bool($value) ? lang($value ? 'yes' : 'no') : ($value ?? lang('none'));
+        foreach (is_array($details) ? $details : [] as $field=>$pair) {
+            $log['changes'][]=['field'=>$this->Lang('log_detail_'.$field),
+                'before'=>$format($pair[0]),'after'=>$format($pair[1])];
+        }
+        $lines=['SiteAgent #'.$entry['id']];
+        foreach ($log['details'] as $key=>$value) {
+            if ($value!=='') $lines[]=$this->Lang($key).'  '.$value;
+        }
+        $log['summary']=implode("\n",$lines);
+    }
+    if ($manage) $tpl->assign('log_revision',SiteAgentActivity::revision($settings));
+    $tpl->assign(['log'=>$log,'log_settings'=>$settings,'log_events'=>SiteAgentActivity::EVENTS,
+        'log_sizes'=>SiteAgentActivity::SIZES]);
+}
 if ($manage) {
     $areas=SiteAgentMediaSettings::AREAS;
     $media=SiteAgentMediaSettings::get();
@@ -189,7 +262,7 @@ if ($pending) {
         'siteagent_logo'=>'data:image/png;base64,'.base64_encode(file_get_contents($assets.'siteagent.png')),
     ]);
 }
-$grant = explode(':',cms_userprefs::get_for_user($uid,'siteagent_grant',''),3);
+$grant = explode(':',cms_userprefs::get_for_user($uid,'siteagent_grant',''),4);
 $expiry = (int)$grant[0];
 $currentStatus = ($grant[2] ?? '') === 'v2' ? $this->Lang('status_connected') : $this->Lang('status_reauth');
 $tpl->assign(['token_status'=>$expiry ? ($expiry > time() ? $currentStatus : $this->Lang('status_expired')) : $this->Lang('status_disconnected'),
