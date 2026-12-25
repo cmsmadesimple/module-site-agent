@@ -64,6 +64,12 @@ class SiteAgent extends CMSModule
     public function HasAdmin() { return true; }
     public function GetAdminSection() { return 'siteadmin'; }
     public function GetFriendlyName() { return $this->Lang('friendlyname'); }
+    public function GetAdminMenuItems()
+    {
+        $items = parent::GetAdminMenuItems();
+        if ($items) $items[0]->title .= ' [ ✦ ]';
+        return $items;
+    }
     public function GetAdminDescription() { return $this->Lang('admindescription'); }
     public function VisibleToAdminUser() { return $this->CheckPermission(self::CONNECT); }
 }
